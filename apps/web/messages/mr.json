@@ -1,0 +1,73 @@
+{
+  "shell": {
+    "appName": "आरोग्यट्विन",
+    "emergencyStrip": "आणीबाणी? कधीही मोफत कॉल करा (लॉगिन आवश्यक नाही)",
+    "dial112": "112 राष्ट्रीय आणीबाणी",
+    "dial108": "108 रुग्णवाहिका",
+    "skipToContent": "मुख्य मजकुराकडे जा",
+    "seniorMode": "ज्येष्ठ 18pt+",
+    "highContrast": "उच्च कॉन्ट्रास्ट",
+    "speakAloud": "वाचून दाखवा",
+    "offlineMode": "ऑफलाइन पूर्वावलोकन",
+    "onlineBadge": "थेट सिंक",
+    "offlineBadge": "ऑफलाइन",
+    "careTimezone": "काळजी वेळ क्षेत्र",
+    "caregiverTimezone": "तुमचा वेळ क्षेत्र",
+    "memberSwitchLabel": "सक्रिय सदस्य",
+    "localeLabel": "भाषा"
+  },
+  "nav": {
+    "home": "होम",
+    "login": "साइन इन",
+    "sos": "आणीबाणी SOS",
+    "family": "कुटुंब",
+    "twin": "हेल्थ ट्विन",
+    "pillbox": "औषध पेटी",
+    "refills": "रिफिल्स",
+    "pharmacy": "फार्मसी",
+    "diagnostics": "चाचण्या",
+    "care": "घरगुती सेवा",
+    "consent": "संमती व QR",
+    "voice": "व्हॉइस मदत",
+    "clinician": "डॉक्टर",
+    "hospital": "रुग्णालय",
+    "pharmacyOps": "फार्मसी B2B",
+    "diagnosticsOps": "लॅब B2B",
+    "payer": "पेयर / TPA",
+    "field": "फील्ड पार्टनर",
+    "governance": "गव्हर्नन्स"
+  },
+  "sos": {
+    "title": "लॉगिनशिवाय आणीबाणी SOS",
+    "subtitle": "खाते, ABHA, QR कार्ड किंवा बेड निश्चितीशिवाय कार्य करते.",
+    "gpsLocating": "GPS शोधत आहे...",
+    "gpsReady": "GPS तयार",
+    "gpsDenied": "GPS नाकारले — खूण प्रविष्ट करा",
+    "gpsOffline": "ऑफलाइन — खूण / 112 वापरा",
+    "chipsLabel": "काय झाले ते निवडा",
+    "transcriptLabel": "संपादन करण्यायोग्य लक्षण / ठिकाण नोंद",
+    "landmarkLabel": "जवळची खूण / पत्ता",
+    "callbackLabel": "कॉलबॅक फोन (ऐच्छिक)",
+    "findSpecialists": "तज्ञ शोधा",
+    "requestAmbulance": "आता रुग्णवाहिका बोलवा",
+    "zeroCommercialBanner": "शून्य व्यावसायिक क्रमवारी: केवळ वैद्यकीय जुळणी, ETA आणि अंतरावर आधारित (INV-01).",
+    "mapUnavailableFallback": "नकाशा उपलब्ध नाही — खालील तज्ञांची यादी पूर्णपणे कार्यरत आहे.",
+    "problems": {
+      "chest_pain": "छातीत दुखणे",
+      "head_trauma": "डोक्याला दुखापत",
+      "possible_stroke": "स्ट्रोकचा संशय",
+      "burn": "गंभीर भाजणे",
+      "pediatric_seizure": "लहान मुलास झटके",
+      "obstetric_emergency": "प्रसूती आणीबाणी"
+    }
+  },
+  "states": {
+    "loading": "वैद्यकीय माहिती सुरक्षितपणे लोड होत आहे...",
+    "emptyTitle": "अद्याप कोणतीही नोंद नाही",
+    "emptyCta": "सुरू करा",
+    "errorPrefix": "विनंती पूर्ण होऊ शकली नाही",
+    "correlationId": "कोरिलेशन ID",
+    "retry": "पुन्हा प्रयत्न करा",
+    "degradedPrefix": "ऑफलाइन — शेवटचे सिंक"
+  }
+}

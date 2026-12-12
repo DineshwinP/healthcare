@@ -1,0 +1,73 @@
+{
+  "shell": {
+    "appName": "আরোগ্যটুইন",
+    "emergencyStrip": "জরুরি অবস্থা? যেকোনো সময় বিনামূল্যে কল করুন (লগইন লাগবে না)",
+    "dial112": "112 জাতীয় জরুরি",
+    "dial108": "108 অ্যাম্বুলেন্স",
+    "skipToContent": "মূল বিষয়বস্তুতে যান",
+    "seniorMode": "সিনিয়র 18pt+",
+    "highContrast": "হাই কন্ট্রাস্ট",
+    "speakAloud": "পড়ে শোনান",
+    "offlineMode": "অফলাইন প্রিভিউ",
+    "onlineBadge": "লাইভ সিঙ্ক",
+    "offlineBadge": "অফলাইন",
+    "careTimezone": "যত্নের সময় অঞ্চল",
+    "caregiverTimezone": "আপনার সময় অঞ্চল",
+    "memberSwitchLabel": "সদস্য",
+    "localeLabel": "ভাষা"
+  },
+  "nav": {
+    "home": "হোম",
+    "login": "সাইন ইন",
+    "sos": "জরুরি SOS",
+    "family": "পরিবার",
+    "twin": "হেলথ টুইন",
+    "pillbox": "পিলবক্স",
+    "refills": "রিফিল",
+    "pharmacy": "ফার্মেসি",
+    "diagnostics": "ডায়াগনস্টিকস",
+    "care": "হোম কেয়ার",
+    "consent": "সম্মতি ও QR",
+    "voice": "ভয়েস সহায়তা",
+    "clinician": "চিকিৎসক",
+    "hospital": "হাসপাতাল",
+    "pharmacyOps": "ফার্মেসি B2B",
+    "diagnosticsOps": "ল্যাব B2B",
+    "payer": "পেয়ার / TPA",
+    "field": "ফিল্ড পার্টনার",
+    "governance": "গভর্নেন্স"
+  },
+  "sos": {
+    "title": "লগইন-ছাড়া জরুরি SOS",
+    "subtitle": "অ্যাকাউন্ট, ABHA, QR কার্ড বা বেড কনফার্মেশন ছাড়াই কাজ করে।",
+    "gpsLocating": "GPS খোঁজা হচ্ছে...",
+    "gpsReady": "GPS প্রস্তুত",
+    "gpsDenied": "GPS অনুমোদিত নয় — ল্যান্ডমার্ক লিখুন",
+    "gpsOffline": "অফলাইন — ল্যান্ডমার্ক / 112 ব্যবহার করুন",
+    "chipsLabel": "কী হয়েছে নির্বাচন করুন",
+    "transcriptLabel": "সম্পাদনাযোগ্য উপসর্গ / স্থান",
+    "landmarkLabel": "নিকটবর্তী ল্যান্ডমার্ক / ঠিকানা",
+    "callbackLabel": "কলব্যাক ফোন (ঐচ্ছিক)",
+    "findSpecialists": "বিশেষজ্ঞ খুঁজুন",
+    "requestAmbulance": "এখনই অ্যাম্বুলেন্স পাঠান",
+    "zeroCommercialBanner": "শূন্য বাণিজ্যিক র‍্যাংকিং: শুধুমাত্র চিকিৎসা মিল, ETA ও দূরত্ব অনুযায়ী (INV-01)।",
+    "mapUnavailableFallback": "মানচিত্র উপলব্ধ নয় — নিচের বিশেষজ্ঞ তালিকা সম্পূর্ণ সচল রয়েছে।",
+    "problems": {
+      "chest_pain": "বুকে ব্যথা",
+      "head_trauma": "মাথায় আঘাত",
+      "possible_stroke": "স্ট্রোকের সন্দেহ",
+      "burn": "গুরুতর পোড়া",
+      "pediatric_seizure": "শিশুর খিঁচুনি",
+      "obstetric_emergency": "প্রসূতি জরুরি"
+    }
+  },
+  "states": {
+    "loading": "চিকিৎসা তথ্য নিরাপদে লোড হচ্ছে...",
+    "emptyTitle": "এখনও কোনো রেকর্ড নেই",
+    "emptyCta": "শুরু করুন",
+    "errorPrefix": "অনুরোধ সম্পন্ন করা যায়নি",
+    "correlationId": "কোরিলেশন ID",
+    "retry": "আবার চেষ্টা করুন",
+    "degradedPrefix": "অফলাইন — শেষ সিঙ্ক"
+  }
+}

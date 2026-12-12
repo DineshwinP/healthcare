@@ -343,4 +343,24 @@ export function registerCareRoutes(app: FastifyInstance): void {
 
     return reply.status(200).send(out);
   });
+
+  app.get('/v2/care/shifts', async (req, reply) => {
+    const claims = extractAuthClaims(req);
+    const shifts = await withTenantTx({ tenantId: claims.tenantId, actorId: claims.sub }, async (client) => {
+      const res = await client.query<{
+        id: string;
+        member_id: string;
+        care_tier: string;
+        required_worker_role: string;
+        local_timezone: string;
+        status: string;
+      }>(
+        `SELECT id, member_id, care_tier, required_worker_role, local_timezone, status
+           FROM care_shifts WHERE tenant_id = $1 ORDER BY created_at DESC LIMIT 50`,
+        [claims.tenantId],
+      );
+      return res.rows;
+    });
+    return reply.status(200).send({ shifts });
+  });
 }

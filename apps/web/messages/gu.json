@@ -1,0 +1,73 @@
+{
+  "shell": {
+    "appName": "આરોગ્યટ્વિન",
+    "emergencyStrip": "કટોકટી? ગમે ત્યારે મફત કૉલ કરો (લોગિન જરૂરી નથી)",
+    "dial112": "112 રાષ્ટ્રીય કટોકટી",
+    "dial108": "108 એમ્બ્યુલન્સ",
+    "skipToContent": "મુખ્ય સામગ્રી પર જાઓ",
+    "seniorMode": "સિનિયર 18pt+",
+    "highContrast": "ઉચ્ચ કોન્ટ્રાસ્ટ",
+    "speakAloud": "વાંચી સંભળાવો",
+    "offlineMode": "ઓફલાઇન પૂર્વાવલોકન",
+    "onlineBadge": "લાઇવ સિંક",
+    "offlineBadge": "ઓફલાઇન",
+    "careTimezone": "સંભાળ સમય ઝોન",
+    "caregiverTimezone": "તમારો સમય ઝોન",
+    "memberSwitchLabel": "સભ્ય",
+    "localeLabel": "ભાષા"
+  },
+  "nav": {
+    "home": "હોમ",
+    "login": "સાઇન ઇન",
+    "sos": "કટોકટી SOS",
+    "family": "પરિવાર",
+    "twin": "હેલ્થ ટ્વિન",
+    "pillbox": "દવા બોક્સ",
+    "refills": "રીફિલ્સ",
+    "pharmacy": "ફાર્મસી",
+    "diagnostics": "તપાસ",
+    "care": "હોમ કેર",
+    "consent": "સંમતિ અને QR",
+    "voice": "વૉઇસ સહાય",
+    "clinician": "ડોક્ટર",
+    "hospital": "હોસ્પિટલ",
+    "pharmacyOps": "ફાર્મસી B2B",
+    "diagnosticsOps": "લેબ B2B",
+    "payer": "પેયર / TPA",
+    "field": "ફીલ્ડ પાર્ટનર",
+    "governance": "ગવર્નન્સ"
+  },
+  "sos": {
+    "title": "લોગિન વગર કટોકટી SOS",
+    "subtitle": "એકાઉન્ટ, ABHA, QR કાર્ડ કે બેડની ખાતરી વગર કાર્ય કરે છે.",
+    "gpsLocating": "GPS શોધી રહ્યું છે...",
+    "gpsReady": "GPS તૈયાર",
+    "gpsDenied": "GPS નકારાયું — લેન્ડમાર્ક દાખલ કરો",
+    "gpsOffline": "ઓફલાઇન — લેન્ડમાર્ક / 112 વાપરો",
+    "chipsLabel": "શું થયું તે પસંદ કરો",
+    "transcriptLabel": "સંપાદનયોગ્ય લક્ષણ / સ્થળ નોંધ",
+    "landmarkLabel": "નજીકનું લેન્ડમાર્ક / સરનામું",
+    "callbackLabel": "કૉલબેક ફોન (વૈકલ્પિક)",
+    "findSpecialists": "નિષ્ણાતો શોધો",
+    "requestAmbulance": "હવે એમ્બ્યુલન્સ મોકલો",
+    "zeroCommercialBanner": "શૂન્ય વ્યાપારી ક્રમ: માત્ર તબીબી મેચ, ETA અને અંતર મુજબ (INV-01).",
+    "mapUnavailableFallback": "નકશો ઉપલબ્ધ નથી — નીચેની નિષ્ણાત યાદી સંપૂર્ણપણે કાર્યરત છે.",
+    "problems": {
+      "chest_pain": "છાતીમાં દુખાવો",
+      "head_trauma": "માથાની ઈજા",
+      "possible_stroke": "સ્ટ્રોકની શંકા",
+      "burn": "ગંભીર દાઝવું",
+      "pediatric_seizure": "બાળકને ખેંચ",
+      "obstetric_emergency": "પ્રસૂતિ કટોકટી"
+    }
+  },
+  "states": {
+    "loading": "તબીબી માહિતી સુરક્ષિત રીતે લોડ થઈ રહી છે...",
+    "emptyTitle": "હજી સુધી કોઈ રેકોર્ડ નથી",
+    "emptyCta": "શરૂ કરો",
+    "errorPrefix": "વિનંતી પૂર્ણ થઈ શકી નથી",
+    "correlationId": "કોરિલેશન ID",
+    "retry": "ફરી પ્રયાસ કરો",
+    "degradedPrefix": "ઓફલાઇન — છેલ્લું સિંક"
+  }
+}

@@ -416,4 +416,24 @@ export function registerPharmacyRoutes(app: FastifyInstance): void {
 
     return reply.status(200).send({ entries });
   });
+
+  app.get('/v2/pharmacy/orders', async (req, reply) => {
+    const claims = extractAuthClaims(req);
+    const orders = await withTenantTx({ tenantId: claims.tenantId, actorId: claims.sub }, async (client) => {
+      const res = await client.query<{
+        id: string;
+        facility_id: string;
+        patient_member_id: string;
+        status: string;
+        invoice_number: string | null;
+        created_at: string;
+      }>(
+        `SELECT id, facility_id, patient_member_id, status, invoice_number, created_at
+           FROM pharmacy_orders WHERE tenant_id = $1 ORDER BY created_at DESC LIMIT 50`,
+        [claims.tenantId],
+      );
+      return res.rows;
+    });
+    return reply.status(200).send({ orders });
+  });
 }

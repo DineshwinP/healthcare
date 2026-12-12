@@ -5,7 +5,7 @@ import { buildCoreApiServer } from '../src/server.js';
 import { MockGatewayAdapter } from '@aarogyatwin/adapters';
 import { DEV_TOTP_SECRET_BASE32, PILOT_IDS, closePool, getPool } from '@aarogyatwin/db';
 import { generateTotpCode } from '../src/middleware/auth.js';
-import { runOutboxRelayBatch } from '../src/workers/outbox-relay.js';
+import { drainOutboxRelay } from '../src/workers/outbox-relay.js';
 import { runRxSupersedeEscalationSweep } from '../src/workers/rx-supersede.js';
 import type { FastifyInstance } from 'fastify';
 import type { WsHub } from '../src/ws/hub.js';
@@ -134,18 +134,22 @@ describe('Phase 3 Gate: Provider Control Plane, Pharmacy, Diagnostics, Care Shif
 
     const client = await pool.connect();
     try {
-      const relay = await runOutboxRelayBatch(client, {
+      const relay = await drainOutboxRelay(client, {
         wsHub,
         kafkaBrokers: 'localhost:9092',
         opensearchUrl: 'http://localhost:9200',
       });
       expect(relay.relayedCount).toBeGreaterThanOrEqual(2);
       expect(relay.kafkaPublished).toBe(true);
+      expect(relay.opensearchSynced).toBeGreaterThanOrEqual(1);
     } finally {
       client.release();
     }
 
-    await new Promise((r) => setTimeout(r, 150));
+    const deadline = Date.now() + 2000;
+    while (!receivedDeltas.some((d) => d.event_type === 'provider.listing.published.v1') && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 25));
+    }
     expect(receivedDeltas.some((d) => d.event_type === 'provider.listing.published.v1')).toBe(true);
     ws.close();
   });

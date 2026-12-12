@@ -311,4 +311,24 @@ export function registerDiagnosticsRoutes(app: FastifyInstance): void {
 
     return reply.status(out.status).send(out.body);
   });
+
+  app.get('/v2/diagnostics/offers', async (req, reply) => {
+    const claims = extractAuthClaims(req);
+    const offers = await withTenantTx({ tenantId: claims.tenantId, actorId: claims.sub }, async (client) => {
+      const res = await client.query<{
+        id: string;
+        facility_id: string;
+        loinc_code: string;
+        test_name: string;
+        price_minor: string;
+        accreditation_valid_until: string | null;
+      }>(
+        `SELECT id, facility_id, loinc_code, test_name, price_minor::text, accreditation_valid_until::text
+           FROM lab_test_offers WHERE tenant_id = $1 ORDER BY test_name ASC`,
+        [claims.tenantId],
+      );
+      return res.rows;
+    });
+    return reply.status(200).send({ offers });
+  });
 }

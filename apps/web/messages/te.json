@@ -1,0 +1,73 @@
+{
+  "shell": {
+    "appName": "ఆరోగ్యట్విన్",
+    "emergencyStrip": "అత్యవసరమా? ఎప్పుడైనా ఉచితంగా కాల్ చేయండి (లాగిన్ అవసరం లేదు)",
+    "dial112": "112 జాతీయ అత్యవసరం",
+    "dial108": "108 అంబులెన్స్",
+    "skipToContent": "ప్రధాన విషయానికి వెళ్లండి",
+    "seniorMode": "సీనియర్ 18pt+",
+    "highContrast": "అధిక కాంట్రాస్ట్",
+    "speakAloud": "చదివి వినిపించు",
+    "offlineMode": "ఆఫ్‌లైన్ ప్రివ్యూ",
+    "onlineBadge": "లైవ్ సింక్",
+    "offlineBadge": "ఆఫ్‌లైన్",
+    "careTimezone": "సంరక్షణ సమయం",
+    "caregiverTimezone": "మీ సమయం",
+    "memberSwitchLabel": "సభ్యుడు",
+    "localeLabel": "భాష"
+  },
+  "nav": {
+    "home": "హోమ్",
+    "login": "సైన్ ఇన్",
+    "sos": "అత్యవసర SOS",
+    "family": "కుటుంబం",
+    "twin": "హెల్త్ ట్విన్",
+    "pillbox": "మందుల పెట్టె",
+    "refills": "రీఫిల్స్",
+    "pharmacy": "ఫార్మసీ",
+    "diagnostics": "పరీక్షలు",
+    "care": "ఇంటి సంరక్షణ",
+    "consent": "అనుమతి & QR",
+    "voice": "వాయిస్ సహాయం",
+    "clinician": "డాక్టర్",
+    "hospital": "ఆసుపత్రి",
+    "pharmacyOps": "ఫార్మసీ B2B",
+    "diagnosticsOps": "ల్యాబ్ B2B",
+    "payer": "పేయర్ / TPA",
+    "field": "ఫీల్డ్ భాగస్వామి",
+    "governance": "గవర్నెన్స్"
+  },
+  "sos": {
+    "title": "లాగిన్ లేకుండా అత్యవసర SOS",
+    "subtitle": "లాగిన్, ABHA, QR కార్డ్ లేదా బెడ్ నిర్ధారణ లేకుండానే పనిచేస్తుంది.",
+    "gpsLocating": "GPS కనుగొంటోంది...",
+    "gpsReady": "GPS సిద్ధం",
+    "gpsDenied": "GPS తిరస్కరించబడింది — చిరునామా నమోదు చేయండి",
+    "gpsOffline": "ఆఫ్‌లైన్ — ల్యాండ్‌మార్క్ / 112 ఉపయోగించండి",
+    "chipsLabel": "ఏమైందో ఎంచుకోండి",
+    "transcriptLabel": "సవరించదగిన లక్షణం / స్థల వివరాలు",
+    "landmarkLabel": "సమీప ల్యాండ్‌మార్క్ / వీధి వివరం",
+    "callbackLabel": "కాల్‌బ్యాక్ ఫోన్ (ఐచ్ఛికం)",
+    "findSpecialists": "నిపుణులను కనుగొనండి",
+    "requestAmbulance": "ఇప్పుడే అంబులెన్స్ పంపండి",
+    "zeroCommercialBanner": "వాణిజ్య ప్రకటనలు లేని ర్యాంకింగ్: వైద్య అవసరాలు, ETA మరియు దూరం ప్రకారం మాత్రమే (INV-01).",
+    "mapUnavailableFallback": "మ్యాప్ అందుబాటులో లేదు — క్రింద క్రమబద్ధమైన నిపుణుల జాబితా 100% పనిచేస్తుంది.",
+    "problems": {
+      "chest_pain": "ఛాతీ నొప్పి",
+      "head_trauma": "తల గాయం",
+      "possible_stroke": "పక్షవాతం అనుమానం",
+      "burn": "తీవ్రమైన కాలిన గాయం",
+      "pediatric_seizure": "పిల్లల ఫిట్స్",
+      "obstetric_emergency": "ప్రసవ అత్యవసరం"
+    }
+  },
+  "states": {
+    "loading": "వైద్య వివరాలు సురక్షితంగా లోడ్ అవుతున్నాయి...",
+    "emptyTitle": "ఇంకా రికార్డులు లేవు",
+    "emptyCta": "ప్రారంభించండి",
+    "errorPrefix": "అభ్యర్థన పూర్తికాలేదు",
+    "correlationId": "కోరిలేషన్ ID",
+    "retry": "మళ్లీ ప్రయత్నించండి",
+    "degradedPrefix": "ఆఫ్‌లైన్ — చివరి సింక్"
+  }
+}

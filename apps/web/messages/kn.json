@@ -1,0 +1,73 @@
+{
+  "shell": {
+    "appName": "ಆರೋಗ್ಯಟ್ವಿನ್",
+    "emergencyStrip": "ತುರ್ತು ಪರಿಸ್ಥಿತಿಯೇ? ಯಾವಾಗ ಬೇಕಾದರೂ ಉಚಿತ ಕರೆ ಮಾಡಿ (ಲಾಗಿನ್ ಅಗತ್ಯವಿಲ್ಲ)",
+    "dial112": "112 ರಾಷ್ಟ್ರೀಯ ತುರ್ತು",
+    "dial108": "108 ಆಂಬ್ಯುಲೆನ್ಸ್",
+    "skipToContent": "ಮುಖ್ಯ ವಿಷಯಕ್ಕೆ ತೆರಳಿ",
+    "seniorMode": "ಹಿರಿಯ 18pt+",
+    "highContrast": "ಹೆಚ್ಚಿನ ಕಾಂಟ್ರಾಸ್ಟ್",
+    "speakAloud": "ಓದಿ ಹೇಳು",
+    "offlineMode": "ಆಫ್‌ಲೈನ್ ಪೂರ್ವವೀಕ್ಷಣೆ",
+    "onlineBadge": "ಲೈವ್ ಸಿಂಕ್",
+    "offlineBadge": "ಆಫ್‌ಲೈನ್",
+    "careTimezone": "ಆರೈಕೆ ಸಮಯ ವಲಯ",
+    "caregiverTimezone": "ನಿಮ್ಮ ಸಮಯ ವಲಯ",
+    "memberSwitchLabel": "ಸದಸ್ಯರು",
+    "localeLabel": "ಭಾಷೆ"
+  },
+  "nav": {
+    "home": "ಮುಖಪುಟ",
+    "login": "ಸೈನ್ ಇನ್",
+    "sos": "ತುರ್ತು SOS",
+    "family": "ಕುಟುಂಬ",
+    "twin": "ಹೆಲ್ತ್ ಟ್ವಿನ್",
+    "pillbox": "ಮಾತ್ರೆ ಪೆಟ್ಟಿಗೆ",
+    "refills": "ರೀಫಿಲ್ಸ್",
+    "pharmacy": "ಫಾರ್ಮಸಿ",
+    "diagnostics": "ಪರೀಕ್ಷೆಗಳು",
+    "care": "ಮನೆ ಆರೈಕೆ",
+    "consent": "ಒಪ್ಪಿಗೆ & QR",
+    "voice": "ಧ್ವನಿ ಸಹಾಯ",
+    "clinician": "ವೈದ್ಯರು",
+    "hospital": "ಆಸ್ಪತ್ರೆ",
+    "pharmacyOps": "ಫಾರ್ಮಸಿ B2B",
+    "diagnosticsOps": "ಲ್ಯಾಬ್ B2B",
+    "payer": "ಪೇಯರ್ / TPA",
+    "field": "ಫೀಲ್ಡ್ ಪಾಲುದಾರ",
+    "governance": "ಆಡಳಿತ"
+  },
+  "sos": {
+    "title": "ಲಾಗಿನ್ ರಹಿತ ತುರ್ತು SOS",
+    "subtitle": "ಖಾತೆ, ABHA, QR ಕಾರ್ಡ್ ಅಥವಾ ಬೆಡ್ ದೃಢೀಕರಣವಿಲ್ಲದೆ ಕಾರ್ಯನಿರ್ವಹಿಸುತ್ತದೆ.",
+    "gpsLocating": "GPS ಹುಡುಕುತ್ತಿದೆ...",
+    "gpsReady": "GPS ಸಿದ್ಧ",
+    "gpsDenied": "GPS ನಿರಾಕರಿಸಲಾಗಿದೆ — ಗುರುತು ನಮೂದಿಸಿ",
+    "gpsOffline": "ಆಫ್‌ಲೈನ್ — ಗುರುತು / 112 ಬಳಸಿ",
+    "chipsLabel": "ಏನಾಯಿತು ಎಂಬುದನ್ನು ಆಯ್ಕೆಮಾಡಿ",
+    "transcriptLabel": "ತಿದ್ದುಪಡಿ ಮಾಡಬಹುದಾದ ಲಕ್ಷಣ / ಸ್ಥಳ",
+    "landmarkLabel": "ಹತ್ತಿರದ ಗುರುತು / ರಸ್ತೆ",
+    "callbackLabel": "ಕಾಲ್‌ಬ್ಯಾಕ್ ಫೋನ್ (ಐಚ್ಛಿಕ)",
+    "findSpecialists": "ತಜ್ಞರನ್ನು ಹುಡುಕಿ",
+    "requestAmbulance": "ಈಗಲೇ ಆಂಬ್ಯುಲೆನ್ಸ್ ಕಳುಹಿಸಿ",
+    "zeroCommercialBanner": "ವಾಣಿಜ್ಯ ಜಾಹೀರಾತು ರಹಿತ ಶ್ರೇಣಿ: ವೈದ್ಯಕೀಯ ಹೊಂದಾಣಿಕೆ, ETA ಮತ್ತು ದೂರದ ಆಧಾರದ ಮೇಲೆ ಮಾತ್ರ (INV-01).",
+    "mapUnavailableFallback": "ನಕ್ಷೆ ಲಭ್ಯವಿಲ್ಲ — ಕೆಳಗಿನ ತಜ್ಞರ ಪಟ್ಟಿ ಸಂಪೂರ್ಣವಾಗಿ ಕಾರ್ಯನಿರ್ವಹಿಸುತ್ತದೆ.",
+    "problems": {
+      "chest_pain": "ಎದೆ ನೋವು",
+      "head_trauma": "ತಲೆ ಗಾಯ",
+      "possible_stroke": "ಪಾರ್ಶ್ವವಾಯು ಶಂಕೆ",
+      "burn": "ತೀವ್ರ ಸುಟ್ಟ ಗಾಯ",
+      "pediatric_seizure": "ಮಗುವಿಗೆ ಫಿಟ್ಸ್",
+      "obstetric_emergency": "ಹೆರಿಗೆ ತುರ್ತು"
+    }
+  },
+  "states": {
+    "loading": "ವೈದ್ಯಕೀಯ ಮಾಹಿತಿ ಸುರಕ್ಷಿತವಾಗಿ ಲೋಡ್ ಆಗುತ್ತಿದೆ...",
+    "emptyTitle": "ಇನ್ನೂ ಯಾವುದೇ ದಾಖಲೆಗಳಿಲ್ಲ",
+    "emptyCta": "ಪ್ರಾರಂಭಿಸಿ",
+    "errorPrefix": "ವಿನಂತಿಯನ್ನು ಪೂರ್ಣಗೊಳಿಸಲಾಗಲಿಲ್ಲ",
+    "correlationId": "ಕೋರಿಲೇಷನ್ ID",
+    "retry": "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ",
+    "degradedPrefix": "ಆಫ್‌ಲೈನ್ — ಕೊನೆಯ ಸಿಂಕ್"
+  }
+}

@@ -1,0 +1,73 @@
+{
+  "shell": {
+    "appName": "AarogyaTwin",
+    "emergencyStrip": "Emergency? Call free anytime (No login required)",
+    "dial112": "Call 112 National",
+    "dial108": "Call 108 Ambulance",
+    "skipToContent": "Skip to main content",
+    "seniorMode": "Senior 18pt+",
+    "highContrast": "High Contrast",
+    "speakAloud": "Read Aloud",
+    "offlineMode": "Offline Preview",
+    "onlineBadge": "Live Sync",
+    "offlineBadge": "Offline",
+    "careTimezone": "Care TZ",
+    "caregiverTimezone": "Your TZ",
+    "memberSwitchLabel": "Active Member",
+    "localeLabel": "Language"
+  },
+  "nav": {
+    "home": "Home",
+    "login": "Sign In",
+    "sos": "Emergency SOS",
+    "family": "Family MPI",
+    "twin": "Health Twin",
+    "pillbox": "Pillbox",
+    "refills": "Refills",
+    "pharmacy": "Pharmacy",
+    "diagnostics": "Diagnostics",
+    "care": "Home Care",
+    "consent": "Consent & QR",
+    "voice": "Voice Assist",
+    "clinician": "Clinician",
+    "hospital": "Hospital Ops",
+    "pharmacyOps": "Pharmacy B2B",
+    "diagnosticsOps": "Diagnostics B2B",
+    "payer": "Payer / TPA",
+    "field": "Field Partner",
+    "governance": "Governance"
+  },
+  "sos": {
+    "title": "Zero-Login Emergency SOS",
+    "subtitle": "Works without login, ABHA, QR card, or confirmed bed. Transport never blocks on doctor consent.",
+    "gpsLocating": "Locating GPS...",
+    "gpsReady": "GPS Ready",
+    "gpsDenied": "GPS Denied — Use Landmark",
+    "gpsOffline": "Offline — Use Landmark / 112",
+    "chipsLabel": "Tap What Happened",
+    "transcriptLabel": "Editable Symptom / Location Note",
+    "landmarkLabel": "Landmark / Street Pin (Fallback)",
+    "callbackLabel": "Callback Phone (Optional E.164)",
+    "findSpecialists": "Find Specialists",
+    "requestAmbulance": "Request Ambulance Now",
+    "zeroCommercialBanner": "Zero Commercial Ranking: Ordered strictly by clinical match, route ETA, and distance (INV-01).",
+    "mapUnavailableFallback": "Map view unavailable — ordered accessible specialist list remains 100% active below.",
+    "problems": {
+      "chest_pain": "Chest Pain",
+      "head_trauma": "Head Trauma",
+      "possible_stroke": "Possible Stroke",
+      "burn": "Severe Burn",
+      "pediatric_seizure": "Child Seizure",
+      "obstetric_emergency": "Obstetric Emergency"
+    }
+  },
+  "states": {
+    "loading": "Loading clinical data securely...",
+    "emptyTitle": "No records found yet",
+    "emptyCta": "Get Started",
+    "errorPrefix": "Unable to complete request",
+    "correlationId": "Correlation ID",
+    "retry": "Retry",
+    "degradedPrefix": "Offline — Last synced"
+  }
+}

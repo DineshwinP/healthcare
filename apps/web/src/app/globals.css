@@ -1,0 +1,68 @@
+@import "tailwindcss";
+@config "../../tailwind.config.ts";
+
+:root {
+  --bg-studio: #EEF3F7;
+  --bg-canvas: #F6F9FC;
+  --bg-card: #FFFFFF;
+  --bg-subtle: #EFF4F8;
+  --text-primary: #0F172A;
+  --text-secondary: #475569;
+  --text-muted: #64748B;
+  --brand: #0B6E6E;
+  --brand-dark: #075353;
+  --brand-soft: #E6F4F4;
+  --danger: #DC2626;
+  --danger-dark: #991B1B;
+  --danger-soft: #FEF2F2;
+  --border: #E2E8F0;
+}
+
+html {
+  font-size: 16px;
+  overflow-x: hidden;
+}
+
+html[data-scale="senior"] {
+  font-size: 18pt;
+}
+
+html[data-contrast="high"] {
+  --bg-studio: #000000;
+  --bg-canvas: #FFFFFF;
+  --bg-card: #FFFFFF;
+  --bg-subtle: #F1F5F9;
+  --text-primary: #000000;
+  --text-secondary: #111827;
+  --text-muted: #1F2937;
+  --brand: #004D4D;
+  --brand-dark: #003333;
+  --brand-soft: #D1FAE5;
+  --border: #0F172A;
+}
+
+body {
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Telugu", "Noto Sans Devanagari", "Noto Sans Tamil", sans-serif;
+  line-height: 1.5;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  main {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+}

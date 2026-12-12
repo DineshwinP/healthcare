@@ -1,0 +1,73 @@
+{
+  "shell": {
+    "appName": "ആരോഗ്യട്വിൻ",
+    "emergencyStrip": "അടിയന്തരമാണോ? എപ്പോൾ വേണമെങ്കിലും സൗജന്യമായി വിളിക്കൂ (ലോഗിൻ ആവശ്യമില്ല)",
+    "dial112": "112 ദേശീയ അടിയന്തരം",
+    "dial108": "108 ആംബുലൻസ്",
+    "skipToContent": "പ്രധാന ഉള്ളടക്കത്തിലേക്ക് പോകുക",
+    "seniorMode": "സീനിയർ 18pt+",
+    "highContrast": "ഹൈ കോൺട്രാസ്റ്റ്",
+    "speakAloud": "വായിച്ചു കേൾപ്പിക്കുക",
+    "offlineMode": "ഓഫ്‌ലൈൻ പ്രിവ്യൂ",
+    "onlineBadge": "ലൈവ് സിങ്ക്",
+    "offlineBadge": "ഓഫ്‌ലൈൻ",
+    "careTimezone": "പരിചരണ സമയം",
+    "caregiverTimezone": "നിങ്ങളുടെ സമയം",
+    "memberSwitchLabel": "അംഗം",
+    "localeLabel": "ഭാഷ"
+  },
+  "nav": {
+    "home": "ഹോം",
+    "login": "സൈൻ ഇൻ",
+    "sos": "അടിയന്തര SOS",
+    "family": "കുടുംബം",
+    "twin": "ഹെൽത്ത് ട്വിൻ",
+    "pillbox": "ഗുളികപ്പെട്ടി",
+    "refills": "റീഫിൽസ്",
+    "pharmacy": "ഫാർമസി",
+    "diagnostics": "പരിശോധനകൾ",
+    "care": "ഹോം കെയർ",
+    "consent": "സമ്മതവും QR ഉം",
+    "voice": "വോയ്‌സ് സഹായം",
+    "clinician": "ഡോക്ടർ",
+    "hospital": "ആശുപത്രി",
+    "pharmacyOps": "ഫാർമസി B2B",
+    "diagnosticsOps": "ലാബ് B2B",
+    "payer": "പേയർ / TPA",
+    "field": "ഫീൽഡ് പാർട്ണർ",
+    "governance": "ഗവേണൻസ്"
+  },
+  "sos": {
+    "title": "ലോഗിൻ ഇല്ലാത്ത അടിയന്തര SOS",
+    "subtitle": "അക്കൗണ്ട്, ABHA, QR കാർഡ്, ബെഡ് ഉറപ്പ് എന്നിവയില്ലാതെ പ്രവർത്തിക്കുന്നു.",
+    "gpsLocating": "GPS തിരയുന്നു...",
+    "gpsReady": "GPS തയ്യാർ",
+    "gpsDenied": "GPS നിരസിച്ചു — ലാൻഡ്‌മാർക്ക് നൽകുക",
+    "gpsOffline": "ഓഫ്‌ലൈൻ — ലാൻഡ്‌മാർക്ക് / 112 ഉപയോഗിക്കുക",
+    "chipsLabel": "എന്താണ് സംഭവിച്ചതെന്ന് തിരഞ്ഞെടുക്കുക",
+    "transcriptLabel": "തിരുത്താവുന്ന ലക്ഷണം / സ്ഥലം",
+    "landmarkLabel": "അടുത്തുള്ള ലാൻഡ്‌മാർക്ക് / വിലാസം",
+    "callbackLabel": "കോൾബാക്ക് ഫോൺ (ഐച്ഛികം)",
+    "findSpecialists": "വിദഗ്ധരെ കണ്ടെത്തുക",
+    "requestAmbulance": "ഇപ്പോൾ ആംബുലൻസ് വിളിക്കുക",
+    "zeroCommercialBanner": "വാണിജ്യ റാങ്കിംഗ് ഇല്ല: ചികിത്സാ യോഗ്യത, ETA, ദൂരം എന്നിവ മാത്രം (INV-01).",
+    "mapUnavailableFallback": "മാപ്പ് ലഭ്യമല്ല — താഴെയുള്ള വിദഗ്ധ പട്ടിക പൂർണ്ണമായി പ്രവർത്തിക്കുന്നു.",
+    "problems": {
+      "chest_pain": "നെഞ്ചുവേദന",
+      "head_trauma": "തലയ്ക്ക് പരിക്ക്",
+      "possible_stroke": "സ്ട്രോക്ക് സംശയം",
+      "burn": "ഗുരുതര പൊള്ളൽ",
+      "pediatric_seizure": "കുട്ടിക്ക് ഫിറ്റ്സ്",
+      "obstetric_emergency": "പ്രസവ അടിയന്തരം"
+    }
+  },
+  "states": {
+    "loading": "ചികിത്സാ വിവരങ്ങൾ സുരക്ഷിതമായി ലോഡ് ചെയ്യുന്നു...",
+    "emptyTitle": "ഇതുവരെ രേഖകളില്ല",
+    "emptyCta": "ആരംഭിക്കുക",
+    "errorPrefix": "അഭ്യർത്ഥന പൂർത്തിയാക്കാനായില്ല",
+    "correlationId": "കോറിലേഷൻ ID",
+    "retry": "വീണ്ടും ശ്രമിക്കുക",
+    "degradedPrefix": "ഓഫ്‌ലൈൻ — അവസാന സിങ്ക്"
+  }
+}

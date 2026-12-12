@@ -495,4 +495,34 @@ export function registerConsentRoutes(app: FastifyInstance, services: CoreApiSer
 
     return reply.status(200).send(resolved);
   });
+
+  app.get('/v2/consent/grants', async (req, reply) => {
+    const claims = extractAuthClaims(req);
+    const grants = await withTenantTx({ tenantId: claims.tenantId, actorId: claims.sub }, async (client) => {
+      const res = await client.query<{
+        id: string;
+        subject_member_id: string;
+        grantee_actor_id: string | null;
+        purpose: string;
+        scopes: string[];
+        expires_at: string;
+        revoked_at: string | null;
+        nominee_status: string;
+        sig_algorithm: string;
+      }>(
+        `SELECT cg.id, cg.subject_member_id, cg.grantee_actor_id, cg.purpose, cg.scopes,
+                cg.expires_at, cg.revoked_at, cg.nominee_status, cg.sig_algorithm
+           FROM consent_grants cg
+           JOIN family_members fm ON fm.id = cg.subject_member_id
+           JOIN families f ON f.id = fm.family_id
+          WHERE cg.tenant_id = $1
+            AND (f.primary_user_id = $2 OR fm.user_id = $2 OR cg.grantee_actor_id = $2 OR $3 = 'GOVERNANCE_OPS')
+          ORDER BY cg.created_at DESC
+          LIMIT 100`,
+        [claims.tenantId, claims.sub, claims.role],
+      );
+      return res.rows;
+    });
+    return reply.status(200).send({ grants });
+  });
 }

@@ -753,4 +753,25 @@ export function registerProviderRoutes(app: FastifyInstance, services: CoreApiSe
 
     return reply.status(200).send(out);
   });
+
+  app.get('/v2/provider/listings', async (req, reply) => {
+    const claims = extractAuthClaims(req);
+    const listings = await withTenantTx({ tenantId: claims.tenantId, actorId: claims.sub }, async (client) => {
+      const res = await client.query<{
+        id: string;
+        facility_id: string;
+        listing_type: string;
+        status: string;
+        version: number;
+        published_version: number;
+        payload_jsonb: unknown;
+      }>(
+        `SELECT id, facility_id, listing_type, status, version, published_version, payload_jsonb
+           FROM provider_listings WHERE tenant_id = $1 ORDER BY updated_at DESC LIMIT 50`,
+        [claims.tenantId],
+      );
+      return res.rows;
+    });
+    return reply.status(200).send({ listings });
+  });
 }

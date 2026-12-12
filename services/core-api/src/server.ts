@@ -17,6 +17,10 @@ import { registerPharmacyRoutes } from './modules/pharmacy/routes.js';
 import { registerCommerceRoutes } from './modules/commerce/routes.js';
 import { registerDiagnosticsRoutes } from './modules/diagnostics/routes.js';
 import { registerCareRoutes } from './modules/care/routes.js';
+import { registerAuditAndPayerRoutes } from './modules/audit/routes.js';
+import { registerTelemedRoutes } from './modules/telemed/routes.js';
+import { registerVoiceRoutes } from './modules/voice/routes.js';
+import { registerGovernanceRoutes } from './modules/governance/routes.js';
 import { emitSafeStructuredLog } from './middleware/logger.js';
 
 export interface BuildServerOptions {
@@ -107,6 +111,10 @@ export async function buildCoreApiServer(options?: BuildServerOptions): Promise<
   registerCommerceRoutes(app, services);
   registerDiagnosticsRoutes(app);
   registerCareRoutes(app);
+  registerAuditAndPayerRoutes(app, services);
+  registerTelemedRoutes(app);
+  registerVoiceRoutes(app);
+  registerGovernanceRoutes(app, services);
 
   return { app, services };
 }

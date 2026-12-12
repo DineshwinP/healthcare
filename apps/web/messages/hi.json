@@ -1,0 +1,73 @@
+{
+  "shell": {
+    "appName": "आरोग्यट्विन",
+    "emergencyStrip": "आपातकाल? कभी भी निःशुल्क कॉल करें (लॉगिन आवश्यक नहीं)",
+    "dial112": "112 राष्ट्रीय आपातकाल",
+    "dial108": "108 एम्बुलेंस",
+    "skipToContent": "मुख्य सामग्री पर जाएं",
+    "seniorMode": "वरिष्ठ 18pt+",
+    "highContrast": "उच्च कंट्रास्ट",
+    "speakAloud": "बोलकर सुनाएं",
+    "offlineMode": "ऑफ़लाइन पूर्वावलोकन",
+    "onlineBadge": "लाइव सिंक",
+    "offlineBadge": "ऑफ़लाइन",
+    "careTimezone": "देखभाल समय क्षेत्र",
+    "caregiverTimezone": "आपका समय क्षेत्र",
+    "memberSwitchLabel": "सक्रिय सदस्य",
+    "localeLabel": "भाषा"
+  },
+  "nav": {
+    "home": "होम",
+    "login": "साइन इन",
+    "sos": "आपातकालीन SOS",
+    "family": "परिवार",
+    "twin": "हेल्थ ट्विन",
+    "pillbox": "दवा बॉक्स",
+    "refills": "रीफिल",
+    "pharmacy": "फार्मेसी",
+    "diagnostics": "जांच",
+    "care": "होम केयर",
+    "consent": "सहमति व QR",
+    "voice": "वॉइस सहायता",
+    "clinician": "चिकित्सक",
+    "hospital": "अस्पताल",
+    "pharmacyOps": "फार्मेसी B2B",
+    "diagnosticsOps": "लैब B2B",
+    "payer": "पेयर / TPA",
+    "field": "फील्ड पार्टनर",
+    "governance": "गवर्नेंस"
+  },
+  "sos": {
+    "title": "बिना लॉगिन आपातकालीन SOS",
+    "subtitle": "बिना खाते, ABHA, QR कार्ड या बेड की पुष्टि के तुरंत काम करता है।",
+    "gpsLocating": "GPS खोज रहा है...",
+    "gpsReady": "GPS तैयार",
+    "gpsDenied": "GPS अस्वीकृत — लैंडमार्क दर्ज करें",
+    "gpsOffline": "ऑफ़लाइन — लैंडमार्क / 112 उपयोग करें",
+    "chipsLabel": "क्या हुआ है चुनें",
+    "transcriptLabel": "संपादन योग्य लक्षण / स्थान विवरण",
+    "landmarkLabel": "नज़दीकी लैंडमार्क / पता",
+    "callbackLabel": "कॉलबैक फ़ोन (वैकल्पिक)",
+    "findSpecialists": "विशेषज्ञ खोजें",
+    "requestAmbulance": "अभी एम्बुलेंस बुलाएं",
+    "zeroCommercialBanner": "शून्य व्यावसायिक रैंकिंग: केवल चिकित्सा मिलान, ETA और दूरी के आधार पर (INV-01)।",
+    "mapUnavailableFallback": "मानचित्र उपलब्ध नहीं है — नीचे दी गई विशेषज्ञ सूची पूरी तरह सुलभ है।",
+    "problems": {
+      "chest_pain": "सीने में दर्द",
+      "head_trauma": "सिर की चोट",
+      "possible_stroke": "स्ट्रोक का संदेह",
+      "burn": "गंभीर जलन",
+      "pediatric_seizure": "बच्चे को दौरा",
+      "obstetric_emergency": "प्रसूति आपातकाल"
+    }
+  },
+  "states": {
+    "loading": "चिकित्सा डेटा सुरक्षित रूप से लोड हो रहा है...",
+    "emptyTitle": "अभी तक कोई रिकॉर्ड नहीं मिला",
+    "emptyCta": "शुरू करें",
+    "errorPrefix": "अनुरोध पूरा नहीं हो सका",
+    "correlationId": "सहसंबंध ID",
+    "retry": "पुनः प्रयास करें",
+    "degradedPrefix": "ऑफ़लाइन — अंतिम सिंक"
+  }
+}
