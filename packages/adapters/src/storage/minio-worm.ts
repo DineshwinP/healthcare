@@ -64,7 +64,6 @@ export class MinioWormStorage {
         Key: key,
         Body: ciphertext,
         ContentType: 'application/octet-stream',
-        ServerSideEncryption: 'AES256',
       }),
     );
   }

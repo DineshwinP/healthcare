@@ -9,6 +9,9 @@ import { WsHub } from './ws/hub.js';
 import { registerAuthRoutes } from './modules/auth/routes.js';
 import { registerFamilyMpiRoutes } from './modules/family-mpi/routes.js';
 import { registerConsentRoutes } from './modules/consent/routes.js';
+import { registerTwinRoutes } from './modules/twin/routes.js';
+import { registerPillboxRoutes } from './modules/pillbox/routes.js';
+import { registerRefillRoutes } from './modules/refills/routes.js';
 import { emitSafeStructuredLog } from './middleware/logger.js';
 
 export interface BuildServerOptions {
@@ -72,6 +75,11 @@ export async function buildCoreApiServer(options?: BuildServerOptions): Promise<
       return reply.status(400).send(clientErr.toPayload(correlationId));
     }
 
+    const errMeta = err instanceof Error ? { errorName: err.name } : {};
+    emitSafeStructuredLog('http.internal_error', {
+      correlationId,
+      ...errMeta,
+    });
     const fallback = new AppError({
       code: 'SERVICE_UNAVAILABLE',
       message: 'Internal error',
@@ -86,6 +94,9 @@ export async function buildCoreApiServer(options?: BuildServerOptions): Promise<
   registerAuthRoutes(app, services);
   registerFamilyMpiRoutes(app, services);
   registerConsentRoutes(app, services);
+  registerTwinRoutes(app, services);
+  registerPillboxRoutes(app);
+  registerRefillRoutes(app);
 
   return { app, services };
 }
