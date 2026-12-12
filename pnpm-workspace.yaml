@@ -1,0 +1,8 @@
+packages:
+  - "packages/*"
+  - "services/core-api"
+  - "apps/*"
+verifyDepsBeforeRun: false
+allowBuilds:
+  esbuild: true
+  sharp: true

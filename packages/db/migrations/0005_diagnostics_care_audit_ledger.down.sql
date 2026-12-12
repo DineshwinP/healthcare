@@ -1,0 +1,10 @@
+DROP TABLE IF EXISTS finance_ledger_entries;
+DROP TABLE IF EXISTS voice_action_plans;
+DROP TABLE IF EXISTS telemed_sessions;
+DROP TABLE IF EXISTS payer_claim_cases;
+DROP TABLE IF EXISTS bill_audit_flags;
+DROP TABLE IF EXISTS bill_audit_cases;
+DROP TABLE IF EXISTS care_shifts;
+DROP TABLE IF EXISTS diagnostic_orders;
+DROP TABLE IF EXISTS lab_test_offers;
+DROP TABLE IF EXISTS lab_assets;

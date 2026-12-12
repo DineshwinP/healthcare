@@ -1,0 +1,10 @@
+DROP TABLE IF EXISTS guardian_verifications;
+DROP TABLE IF EXISTS otp_challenges;
+DROP TABLE IF EXISTS access_events;
+DROP TABLE IF EXISTS emergency_qr_cards;
+DROP TABLE IF EXISTS consent_grants;
+DROP TRIGGER IF EXISTS trg_family_member_guards ON family_members;
+DROP FUNCTION IF EXISTS fn_family_member_guards();
+DROP TABLE IF EXISTS family_members;
+DROP TABLE IF EXISTS families;
+DROP TABLE IF EXISTS users;

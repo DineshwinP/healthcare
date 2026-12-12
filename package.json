@@ -1,0 +1,25 @@
+{
+  "name": "aarogyatwin",
+  "version": "1.0.0",
+  "private": true,
+  "packageManager": "pnpm@12.29.0",
+  "scripts": {
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "test": "pnpm --filter @aarogyatwin/contracts test && pnpm --filter @aarogyatwin/core-api test",
+    "test:phase1": "pnpm --filter @aarogyatwin/core-api test:phase1",
+    "test:phase2": "pnpm --filter @aarogyatwin/core-api test:phase2",
+    "test:phase3": "pnpm --filter @aarogyatwin/core-api test:phase3",
+    "test:phase4": "pnpm --filter @aarogyatwin/core-api test:phase4",
+    "db:migrate": "pnpm --filter @aarogyatwin/db migrate",
+    "db:seed": "pnpm --filter @aarogyatwin/db seed",
+    "dev:core": "pnpm --filter @aarogyatwin/core-api dev",
+    "dev:web": "pnpm --filter @aarogyatwin/web dev"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.2",
+    "turbo": "^2.3.3",
+    "typescript": "^5.7.2",
+    "vitest": "^3.0.5"
+  }
+}

@@ -1,0 +1,13 @@
+DROP TABLE IF EXISTS blood_commitments;
+DROP TABLE IF EXISTS blood_sos_cases;
+DROP TABLE IF EXISTS hms_adt_events;
+DROP TABLE IF EXISTS hospital_bed_holds;
+DROP TABLE IF EXISTS hospital_fleet_plans;
+DROP TABLE IF EXISTS hospital_fleet_crews;
+DROP TABLE IF EXISTS hospital_fleet_vehicles;
+DROP TABLE IF EXISTS ambulance_clinical_annotations;
+DROP TABLE IF EXISTS annotated_ambulance_dispatches;
+DROP TABLE IF EXISTS sos_doctor_attempts;
+DROP TABLE IF EXISTS emergency_doctor_sos_cases;
+DROP TABLE IF EXISTS problem_specialty_taxonomy;
+DROP TABLE IF EXISTS clinician_emergency_roster;

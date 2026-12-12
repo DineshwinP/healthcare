@@ -1,0 +1,11 @@
+DROP TABLE IF EXISTS pharmacy_order_lines;
+DROP TABLE IF EXISTS pharmacy_orders;
+DROP TABLE IF EXISTS checkout_quote_locks;
+DROP TABLE IF EXISTS provider_publish_audit_logs;
+DROP TABLE IF EXISTS hospital_bed_tariffs;
+DROP TABLE IF EXISTS hospital_beds;
+DROP VIEW IF EXISTS pharmacy_stock;
+DROP TABLE IF EXISTS pharmacy_inventory_items;
+DROP TABLE IF EXISTS doctor_service_tariffs;
+DROP TABLE IF EXISTS provider_listings;
+DROP TABLE IF EXISTS provider_facilities;

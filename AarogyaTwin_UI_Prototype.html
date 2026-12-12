@@ -1,0 +1,2513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>AarogyaTwin Global — Voice-First Accessible Healthcare UI</title>
+  <style>
+    :root {
+      --bg-studio: #EEF3F7;
+      --bg-canvas: #F6F9FC;
+      --bg-card: #FFFFFF;
+      --bg-subtle: #EFF4F8;
+      --text-primary: #0F172A;
+      --text-secondary: #475569;
+      --text-muted: #64748B;
+      --brand: #0B6E6E;
+      --brand-dark: #075353;
+      --brand-soft: #E6F4F4;
+      --accent-blue: #1D4ED8;
+      --accent-blue-soft: #EFF6FF;
+      --success: #047857;
+      --success-soft: #ECFDF5;
+      --amber: #B45309;
+      --amber-soft: #FFFBEB;
+      --amber-border: #F59E0B;
+      --danger: #DC2626;
+      --danger-dark: #991B1B;
+      --danger-soft: #FEF2F2;
+      --purple: #6D28D9;
+      --purple-soft: #F5F3FF;
+      --border: #E2E8F0;
+      --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
+      --shadow-lg: 0 18px 48px rgba(15, 23, 42, 0.14);
+      --radius-sm: 12px;
+      --radius-md: 18px;
+      --radius-lg: 24px;
+      --radius-pill: 999px;
+      --font-base: 16px;
+      --touch-min: 48px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Telugu", "Noto Sans Devanagari", "Noto Sans Tamil", sans-serif;
+    }
+
+    [data-scale="large"] { --font-base: 18px; --touch-min: 54px; }
+    [data-scale="xl"] { --font-base: 21px; --touch-min: 60px; }
+    [data-simple="true"] { --font-base: 19px; --touch-min: 58px; }
+
+    [data-contrast="high"] {
+      --bg-studio: #000000;
+      --bg-canvas: #FFFFFF;
+      --bg-card: #FFFFFF;
+      --bg-subtle: #F1F5F9;
+      --text-primary: #000000;
+      --text-secondary: #111827;
+      --text-muted: #1F2937;
+      --brand: #004D4D;
+      --brand-soft: #D1FAE5;
+      --border: #0F172A;
+      --danger: #B91C1C;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      font-family: var(--font-sans);
+      font-size: var(--font-base);
+      color: var(--text-primary);
+      background: var(--bg-studio);
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focus-visible {
+      outline: 3px solid var(--brand);
+      outline-offset: 2px;
+    }
+
+    /* Studio Top Bar (Quiet, Stakeholder Shell Switcher) */
+    .studio-bar {
+      position: sticky;
+      top: 0;
+      z-index: 60;
+      background: #0F172A;
+      color: #F8FAFC;
+      padding: 10px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 13px;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .studio-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .studio-badge {
+      background: rgba(20, 184, 166, 0.2);
+      color: #5EEAD4;
+      padding: 3px 9px;
+      border-radius: var(--radius-pill);
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .studio-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .studio-pill {
+      background: rgba(255,255,255,0.08);
+      color: #CBD5E1;
+      border: 1px solid rgba(255,255,255,0.12);
+      padding: 6px 12px;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      transition: all 0.18s ease;
+    }
+
+    .studio-pill:hover { background: rgba(255,255,255,0.16); color: #FFF; }
+    .studio-pill.active { background: #0D9488; color: #FFF; border-color: #14B8A6; }
+
+    /* App Container: Mobile Frame or Responsive Web */
+    .stage {
+      min-height: calc(100vh - 52px);
+      display: flex;
+      justify-content: center;
+      padding: 20px 14px 40px;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 440px;
+      background: var(--bg-canvas);
+      border-radius: 34px;
+      box-shadow: var(--shadow-lg);
+      border: 6px solid #1E293B;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+      min-height: 820px;
+      max-height: 92vh;
+      transition: max-width 0.25s ease, border-radius 0.25s ease;
+    }
+
+    .app-shell.desktop-mode {
+      max-width: 1120px;
+      border-radius: 22px;
+      border: 1px solid var(--border);
+      max-height: none;
+      min-height: 82vh;
+    }
+
+    /* Always-Accessible 112 / 108 Bar (BRD §3: Never requires sign-in) */
+    .emergency-strip {
+      background: #991B1B;
+      color: #FFFFFF;
+      padding: 6px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .emergency-strip-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    .dial-chip {
+      background: rgba(255,255,255,0.18);
+      color: #FFF;
+      border: 1px solid rgba(255,255,255,0.35);
+      border-radius: var(--radius-pill);
+      padding: 3px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .dial-chip:hover { background: #FFF; color: #991B1B; }
+
+    /* Offline Banner (NFR-04) */
+    .offline-banner {
+      background: #FEF3C7;
+      color: #92400E;
+      padding: 8px 14px;
+      font-size: 12.5px;
+      font-weight: 600;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #F59E0B;
+    }
+    .offline-banner.visible { display: flex; }
+
+    /* App Header */
+    .app-header {
+      background: var(--bg-card);
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .member-btn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      padding: 6px 12px 6px 7px;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      min-height: 44px;
+      text-align: left;
+    }
+
+    .avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--brand);
+      color: #FFF;
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+
+    .member-meta { line-height: 1.2; }
+    .member-name { font-weight: 700; font-size: 0.88rem; display: block; }
+    .member-sub { font-size: 0.72rem; color: var(--text-muted); display: block; }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .lang-select {
+      background: var(--brand-soft);
+      color: var(--brand-dark);
+      border: 1.5px solid rgba(11, 110, 110, 0.25);
+      border-radius: var(--radius-pill);
+      padding: 8px 10px;
+      font-weight: 700;
+      font-size: 0.82rem;
+      min-height: 44px;
+      cursor: pointer;
+    }
+
+    .icon-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      flex-shrink: 0;
+    }
+    .icon-btn:hover { background: var(--bg-subtle); }
+    .icon-btn.active { background: var(--brand); color: #FFF; border-color: var(--brand); }
+
+    /* Quick Mode Strip (Simple Mode + Voice Readout always 1 tap away) */
+    .mode-strip {
+      background: var(--bg-card);
+      padding: 8px 16px 10px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow-x: auto;
+      flex-shrink: 0;
+    }
+
+    .quick-toggle-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: var(--radius-pill);
+      border: 1.5px solid var(--border);
+      background: var(--bg-canvas);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      min-height: 38px;
+      transition: all 0.15s ease;
+    }
+
+    .quick-toggle-chip.on {
+      background: var(--brand-soft);
+      border-color: var(--brand);
+      color: var(--brand-dark);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #94A3B8;
+    }
+    .quick-toggle-chip.on .dot { background: var(--brand); }
+
+    /* Scrollable Main Content */
+    .app-main {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px 16px 100px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .app-shell.desktop-mode .app-main {
+      padding: 24px 28px 90px;
+    }
+
+    /* Hero Voice Assistant Card */
+    .voice-hero {
+      background: linear-gradient(135deg, #0B6E6E 0%, #0F4C5C 100%);
+      color: #FFFFFF;
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      box-shadow: 0 10px 26px rgba(11, 110, 110, 0.22);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .voice-hero-top {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .mic-hero-btn {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      border: none;
+      background: #FFFFFF;
+      color: var(--brand);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      box-shadow: 0 0 0 6px rgba(255,255,255,0.2);
+      transition: transform 0.15s ease;
+    }
+    .mic-hero-btn:hover { transform: scale(1.05); }
+    .mic-hero-btn.listening {
+      background: #FEE2E2;
+      color: var(--danger);
+      animation: pulse-ring 1.3s infinite;
+    }
+
+    @keyframes pulse-ring {
+      0% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.65); }
+      70% { box-shadow: 0 0 0 16px rgba(255, 255, 255, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0); }
+    }
+
+    .voice-hero-text h2 {
+      font-size: 1.12rem;
+      font-weight: 800;
+      margin-bottom: 3px;
+    }
+    .voice-hero-text p {
+      font-size: 0.85rem;
+      opacity: 0.92;
+    }
+
+    .voice-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .voice-chip {
+      background: rgba(255,255,255,0.16);
+      color: #FFF;
+      border: 1px solid rgba(255,255,255,0.28);
+      border-radius: var(--radius-pill);
+      padding: 7px 12px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      min-height: 36px;
+      transition: background 0.15s;
+    }
+    .voice-chip:hover { background: rgba(255,255,255,0.28); }
+
+    /* Cards & Grids */
+    .section-title {
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .section-sub {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    .app-shell.desktop-mode .grid-2 {
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+    }
+
+    .app-shell.desktop-mode .desktop-2col {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .action-tile {
+      background: var(--bg-card);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 10px;
+      cursor: pointer;
+      text-align: left;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.15s ease, border-color 0.15s ease;
+      position: relative;
+      min-height: 124px;
+    }
+
+    .action-tile:hover {
+      transform: translateY(-2px);
+      border-color: var(--brand);
+    }
+
+    .action-tile.sos-tile {
+      background: var(--danger-soft);
+      border-color: #FCA5A5;
+    }
+
+    .tile-icon {
+      width: 46px;
+      height: 46px;
+      border-radius: 14px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .tile-title {
+      font-weight: 800;
+      font-size: 0.96rem;
+      color: var(--text-primary);
+    }
+
+    .tile-desc {
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      line-height: 1.35;
+    }
+
+    .speak-mini {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--bg-canvas);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      color: var(--brand);
+    }
+
+    /* Simple Mode (Uneducated / Elder-First) Overrides */
+    [data-simple="true"] .grid-2 {
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+    [data-simple="true"] .action-tile {
+      flex-direction: row;
+      align-items: center;
+      min-height: 92px;
+      padding: 18px;
+      gap: 16px;
+    }
+    [data-simple="true"] .tile-icon {
+      width: 60px;
+      height: 60px;
+      border-radius: 18px;
+    }
+    [data-simple="true"] .tile-title { font-size: 1.15rem; }
+    [data-simple="true"] .hide-in-simple { display: none !important; }
+
+    /* Standard Content Card */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card.amber-alert {
+      background: var(--amber-soft);
+      border: 1.5px solid var(--amber-border);
+    }
+
+    .card.danger-card {
+      background: var(--danger-soft);
+      border: 1.5px solid #F87171;
+    }
+
+    .card.success-card {
+      background: var(--success-soft);
+      border: 1.5px solid #6EE7B7;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      font-size: 0.74rem;
+      font-weight: 700;
+      width: fit-content;
+    }
+    .badge-teal { background: var(--brand-soft); color: var(--brand-dark); }
+    .badge-green { background: var(--success-soft); color: var(--success); }
+    .badge-amber { background: #FEF3C7; color: #92400E; }
+    .badge-red { background: #FEE2E2; color: #991B1B; }
+    .badge-blue { background: var(--accent-blue-soft); color: var(--accent-blue); }
+    .badge-purple { background: var(--purple-soft); color: var(--purple); }
+
+    /* Buttons */
+    .btn {
+      min-height: var(--touch-min);
+      padding: 10px 16px;
+      border-radius: var(--radius-sm);
+      border: none;
+      font-weight: 700;
+      font-size: 0.92rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all 0.15s ease;
+    }
+    .btn-primary { background: var(--brand); color: #FFF; }
+    .btn-primary:hover { background: var(--brand-dark); }
+    .btn-danger { background: var(--danger); color: #FFF; }
+    .btn-danger:hover { background: var(--danger-dark); }
+    .btn-soft { background: var(--bg-subtle); color: var(--text-primary); border: 1px solid var(--border); }
+    .btn-soft:hover { background: #E2E8F0; }
+    .btn-amber { background: #D97706; color: #FFF; }
+    .btn-success { background: var(--success); color: #FFF; }
+    .btn-block { width: 100%; }
+    .btn-sm { min-height: 40px; padding: 7px 12px; font-size: 0.82rem; }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* Pillbox Dose Row */
+    .dose-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+    }
+
+    .pill-visual {
+      width: 46px;
+      height: 46px;
+      border-radius: 12px;
+      background: #FFF;
+      border: 1px solid var(--border);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .pill-shape {
+      width: 26px;
+      height: 12px;
+      border-radius: 999px;
+      transform: rotate(-28deg);
+    }
+
+    /* Toggle Switch Component (Accessible 52x30) */
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .toggle-row:last-child { border-bottom: none; padding-bottom: 0; }
+
+    .toggle-info h4 { font-size: 0.92rem; font-weight: 700; margin-bottom: 2px; }
+    .toggle-info p { font-size: 0.78rem; color: var(--text-secondary); }
+
+    .switch {
+      position: relative;
+      width: 54px;
+      height: 32px;
+      flex-shrink: 0;
+    }
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .slider {
+      position: absolute;
+      inset: 0;
+      background: #CBD5E1;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .slider::before {
+      content: "";
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      left: 4px;
+      top: 4px;
+      background: #FFFFFF;
+      border-radius: 50%;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+      transition: 0.2s;
+    }
+    .switch input:checked + .slider { background: var(--brand); }
+    .switch input:checked + .slider::before { transform: translateX(22px); }
+    .switch input:focus-visible + .slider { outline: 3px solid var(--brand); outline-offset: 2px; }
+
+    /* Sub-tabs inside a page */
+    .seg-tabs {
+      display: flex;
+      gap: 6px;
+      background: var(--bg-subtle);
+      padding: 4px;
+      border-radius: 14px;
+      overflow-x: auto;
+    }
+    .seg-tab {
+      flex: 1;
+      min-height: 42px;
+      padding: 8px 10px;
+      border: none;
+      border-radius: 11px;
+      background: transparent;
+      font-weight: 700;
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .seg-tab.active {
+      background: var(--bg-card);
+      color: var(--brand-dark);
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* Bottom Navigation Bar */
+    .bottom-nav {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: var(--bg-card);
+      border-top: 1px solid var(--border);
+      padding: 6px 8px 10px;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      align-items: end;
+      z-index: 30;
+    }
+
+    .nav-item {
+      border: none;
+      background: transparent;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      padding: 6px 2px;
+      cursor: pointer;
+      color: var(--text-muted);
+      font-size: 0.72rem;
+      font-weight: 700;
+      min-height: 52px;
+      justify-content: center;
+    }
+    .nav-item.active { color: var(--brand); }
+    .nav-item.sos-nav { color: var(--danger); }
+
+    .nav-mic-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin-top: -24px;
+    }
+    .nav-mic-btn {
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      border: 4px solid var(--bg-card);
+      background: var(--brand);
+      color: #FFF;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(11, 110, 110, 0.35);
+    }
+    .nav-mic-btn:hover { background: var(--brand-dark); }
+
+    /* Modals / Drawers */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.62);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    @media (min-width: 640px) {
+      .modal-backdrop { align-items: center; }
+    }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 500px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: var(--bg-card);
+      border-radius: 24px;
+      padding: 20px;
+      box-shadow: var(--shadow-lg);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    /* Voice Wave Bars */
+    .wave-bars {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      height: 36px;
+    }
+    .wave-bar {
+      width: 5px;
+      height: 12px;
+      background: var(--brand);
+      border-radius: 999px;
+      animation: wave 0.9s infinite ease-in-out;
+    }
+    .wave-bar:nth-child(2) { animation-delay: 0.15s; }
+    .wave-bar:nth-child(3) { animation-delay: 0.3s; }
+    .wave-bar:nth-child(4) { animation-delay: 0.45s; }
+    .wave-bar:nth-child(5) { animation-delay: 0.6s; }
+    @keyframes wave {
+      0%, 100% { height: 10px; }
+      50% { height: 34px; }
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(90px);
+      background: #0F172A;
+      color: #FFF;
+      padding: 12px 18px;
+      border-radius: var(--radius-pill);
+      font-size: 0.86rem;
+      font-weight: 600;
+      box-shadow: var(--shadow-lg);
+      z-index: 120;
+      transition: transform 0.25s ease;
+      max-width: 92vw;
+      text-align: center;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+
+    /* Emergency Clocks */
+    .clock-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .clock-box {
+      background: #FFF;
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+    }
+    .clock-num {
+      font-size: 1.45rem;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      color: var(--danger);
+    }
+
+    /* Citation Highlight Box (AC-06 / FR-TWIN-02) */
+    .rx-scan-preview {
+      background: #F8FAFC;
+      border: 1.5px dashed #94A3B8;
+      border-radius: 14px;
+      padding: 14px;
+      font-family: Georgia, serif;
+      position: relative;
+    }
+    .bbox-highlight {
+      display: inline-block;
+      background: #FEF3C7;
+      border: 2px solid #D97706;
+      border-radius: 6px;
+      padding: 2px 6px;
+      font-weight: 700;
+    }
+
+    /* Blood Ring Visual */
+    .rings-wrap {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 8px 0;
+    }
+    .ring-circle {
+      width: 76px;
+      height: 76px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #DC2626 26%, #FECACA 27%, #FECACA 56%, #FEE2E2 57%);
+      display: grid;
+      place-items: center;
+      color: #FFF;
+      font-weight: 800;
+      font-size: 12px;
+      flex-shrink: 0;
+      border: 2px solid #DC2626;
+    }
+
+    .kv-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 0.85rem;
+    }
+    .kv-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 6px;
+      border-bottom: 1px dashed var(--border);
+    }
+    .kv-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .kv-label { color: var(--text-secondary); }
+    .kv-val { font-weight: 700; text-align: right; }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <!-- Quiet Stakeholder Studio Bar (Switch Shells, Mobile/Web Frame, Reset) -->
+  <div class="studio-bar" role="region" aria-label="Workspace and viewport switcher">
+    <div class="studio-brand">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5EEAD4" stroke-width="2.2"><path d="M12 2L4 5v6c0 5.5 3.4 10.6 8 12 4.6-1.4 8-6.5 8-12V5l-8-3z"/><path d="M9 12h6M12 9v6"/></svg>
+      <span>AarogyaTwin Global</span>
+      <span class="studio-badge">BRD v2.2.1 · Voice-First UI</span>
+    </div>
+    <div class="studio-controls">
+      <button class="studio-pill active" id="ws-consumer" onclick="setWorkspace('consumer')">Patient &amp; Family</button>
+      <button class="studio-pill" id="ws-public_sos" onclick="setWorkspace('public_sos')">Public SOS (No Login)</button>
+      <button class="studio-pill" id="ws-clinician" onclick="setWorkspace('clinician')">Clinician Brief</button>
+      <button class="studio-pill" id="ws-provider" onclick="setWorkspace('provider')">Hospital / Pharmacy</button>
+      <button class="studio-pill" id="ws-privacy" onclick="setWorkspace('privacy')">Privacy &amp; Export</button>
+      <button class="studio-pill" id="btn-viewport" onclick="toggleViewport()">Desktop View</button>
+    </div>
+  </div>
+
+  <!-- Main App Stage -->
+  <div class="stage">
+    <div class="app-shell" id="appShell" data-scale="normal" data-contrast="normal" data-simple="false">
+      <!-- Always-Reachable 112 / 108 Bar (BRD §3: Works without sign-in or internet) -->
+      <div class="emergency-strip">
+        <span id="txt-emerg-strip">Emergency? Call free anytime</span>
+        <div class="emergency-strip-actions">
+          <a href="tel:108" class="dial-chip" onclick="announce('Calling 108 Ambulance Emergency')">📞 108</a>
+          <a href="tel:112" class="dial-chip" onclick="announce('Calling 112 National Emergency')">📞 112</a>
+        </div>
+      </div>
+
+      <!-- Offline Banner (NFR-04) -->
+      <div class="offline-banner" id="offlineBanner">
+        <span>Offline Mode · Pillbox &amp; Emergency Card cached (Synced 2m ago)</span>
+        <button class="btn btn-sm btn-soft" style="min-height:30px;padding:3px 10px" onclick="toggleSetting('offlinePreview')">Go Online</button>
+      </div>
+
+      <!-- App Header -->
+      <header class="app-header">
+        <button class="member-btn" onclick="openMemberModal()" aria-label="Switch family member">
+          <div class="avatar" id="headerAvatar">R</div>
+          <div class="member-meta">
+            <span class="member-name" id="headerMemberName">Ramesh (Father)</span>
+            <span class="member-sub" id="headerMemberSub">72 yrs · IST · Verified</span>
+          </div>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+
+        <div class="header-right">
+          <select class="lang-select" id="langSelect" aria-label="Select native language" onchange="setLanguage(this.value)">
+            <option value="en">English</option>
+            <option value="te">తెలుగు (Telugu)</option>
+            <option value="hi">हिन्दी (Hindi)</option>
+            <option value="ta">தமிழ் (Tamil)</option>
+            <option value="mr">मराठी (Marathi)</option>
+            <option value="kn">ಕನ್ನಡ (Kannada)</option>
+            <option value="bn">বাংলা (Bengali)</option>
+            <option value="gu">ગુજરાતી (Gujarati)</option>
+            <option value="ml">മലയാളം (Malayalam)</option>
+          </select>
+          <button class="icon-btn" id="btnAllToggles" onclick="navigate('settings')" aria-label="All Toggles and Accessibility">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="7" x2="20" y2="7"/><circle cx="9" cy="7" r="2.5" fill="currentColor"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="15" cy="17" r="2.5" fill="currentColor"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Clean 1-Tap Quick Accessibility & Voice Strip -->
+      <div class="mode-strip" id="modeStrip">
+        <button class="quick-toggle-chip" id="chipSimple" onclick="toggleSimpleMode()">
+          <span class="dot"></span>
+          <span id="lblSimpleChip">Simple Mode</span>
+        </button>
+        <button class="quick-toggle-chip on" id="chipVoiceRead" onclick="toggleSetting('voiceAutoRead')">
+          <span class="dot"></span>
+          <span id="lblVoiceChip">Voice Readout</span>
+        </button>
+        <button class="quick-toggle-chip" id="chipContrast" onclick="toggleContrast()">
+          <span class="dot"></span>
+          <span id="lblContrastChip">High Contrast</span>
+        </button>
+        <button class="quick-toggle-chip" id="chipTextSize" onclick="cycleTextScale()">
+          <span id="lblTextChip">A+ Text: Normal</span>
+        </button>
+      </div>
+
+      <!-- Main Dynamic View Area -->
+      <main class="app-main" id="appMain" aria-live="polite"></main>
+
+      <!-- Clean 5-Item Bottom Navigation (Consumer Shell) -->
+      <nav class="bottom-nav" id="bottomNav" aria-label="Main navigation">
+        <button class="nav-item active" id="nav-home" onclick="navigate('home')">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z"/></svg>
+          <span data-i18n="navHome">Home</span>
+        </button>
+        <button class="nav-item" id="nav-medicines" onclick="navigate('medicines')">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M10.5 20.5L3.5 13.5a4.95 4.95 0 1 1 7-7l7 7a4.95 4.95 0 0 1-7 7z"/><line x1="8.5" y1="8.5" x2="15.5" y2="15.5"/></svg>
+          <span data-i18n="navMeds">Medicines</span>
+        </button>
+        <div class="nav-mic-wrap">
+          <button class="nav-mic-btn" onclick="openVoiceModal()" aria-label="Tap to speak command">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="8" y1="22" x2="16" y2="22"/></svg>
+          </button>
+          <span style="font-size:0.7rem;font-weight:800;color:var(--brand);margin-top:2px" data-i18n="navSpeak">Speak</span>
+        </div>
+        <button class="nav-item" id="nav-care" onclick="navigate('care')">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+          <span data-i18n="navCare">Care</span>
+        </button>
+        <button class="nav-item sos-nav" id="nav-sos" onclick="navigate('sos')">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>
+          <span data-i18n="navSOS">SOS</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <!-- VOICE NAVIGATION MODAL (Works for non-literate & native-language users) -->
+  <div class="modal-backdrop" id="voiceModal" role="dialog" aria-modal="true" aria-labelledby="voiceModalTitle">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <div>
+          <span class="badge badge-teal">AI Voice Navigator · 9 Languages</span>
+          <h3 id="voiceModalTitle" style="margin-top:4px">Speak what you need</h3>
+        </div>
+        <button class="icon-btn" onclick="closeVoiceModal()" aria-label="Close voice assistant">✕</button>
+      </div>
+
+      <div style="text-align:center;padding:10px 0">
+        <div class="wave-bars" id="voiceWave" style="opacity:0.35">
+          <div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div>
+        </div>
+        <button class="btn btn-primary" id="btnStartListen" style="margin-top:12px;border-radius:999px;padding:12px 26px" onclick="startLiveRecognition()">
+          🎙️ Tap &amp; Speak Now
+        </button>
+        <p id="voiceStatusText" style="font-size:0.82rem;color:var(--text-secondary);margin-top:8px">
+          Say any action naturally in your language. No need to read menus.
+        </p>
+      </div>
+
+      <div>
+        <label for="voiceTranscript" style="font-size:0.78rem;font-weight:700;color:var(--text-secondary)">Editable Transcript (BRD §7 Readback)</label>
+        <div style="display:flex;gap:8px;margin-top:5px">
+          <input id="voiceTranscript" type="text" placeholder="e.g., Order Dad's BP tablets / అత్యవసరం / दवाई दिखाओ" style="flex:1;padding:10px 12px;border:1.5px solid var(--border);border-radius:12px;min-height:46px" />
+          <button class="btn btn-primary btn-sm" onclick="executeVoiceCommand(document.getElementById('voiceTranscript').value)">Go</button>
+        </div>
+      </div>
+
+      <div>
+        <div style="font-size:0.78rem;font-weight:700;color:var(--text-secondary);margin-bottom:8px">Or tap a voice command to test instantly:</div>
+        <div class="btn-row" id="voiceDemoChips"></div>
+      </div>
+
+      <div id="voiceReplyBox" class="card success-card hidden" style="padding:12px">
+        <div style="font-size:0.84rem;font-weight:700;color:var(--success)" id="voiceReplyText"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FAMILY MEMBER SWITCHER MODAL (FR-AUTH-01 / FR-AUTH-02 / PATCH-05) -->
+  <div class="modal-backdrop" id="memberModal" role="dialog" aria-modal="true" aria-labelledby="memberModalTitle">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 id="memberModalTitle">Switch Family Member</h3>
+        <button class="icon-btn" onclick="closeModal('memberModal')" aria-label="Close">✕</button>
+      </div>
+      <p style="font-size:0.82rem;color:var(--text-secondary)">
+        BRD Rule: Switching member clears prior caches &amp; enforces per-member consent grants (max 6 dependents).
+      </p>
+      <div id="memberList" style="display:flex;flex-direction:column;gap:10px"></div>
+    </div>
+  </div>
+
+  <!-- MEDGEMMA 2 AMBER VERIFICATION & CITATION MODAL (FR-TWIN-02 / AC-04 / AC-06) -->
+  <div class="modal-backdrop" id="citationModal" role="dialog" aria-modal="true" aria-labelledby="citationModalTitle">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <div>
+          <span class="badge badge-amber">MedGemma 2 · Confidence 0.78 (&lt;0.85 Gate)</span>
+          <h3 id="citationModalTitle" style="margin-top:4px">Verify Handwritten Prescription</h3>
+        </div>
+        <button class="icon-btn" onclick="closeModal('citationModal')" aria-label="Close">✕</button>
+      </div>
+      <div class="rx-scan-preview">
+        <div style="font-size:0.75rem;color:#64748B;margin-bottom:6px">SOURCE DOCUMENT_BOX · Page 1 · Dr. K. Srinivas (NMC #AP-44821)</div>
+        <div>Rx: Tab. Telma 40mg — 1-0-0 (Morning)</div>
+        <div style="margin-top:6px">Rx: Tab. <span class="bbox-highlight">Glycomet 500mg ?</span> — 1-0-1 After Food</div>
+        <div style="font-size:0.75rem;color:#B45309;margin-top:8px">Amber Flag: Handwritten strength unclear (500mg vs 850mg). Cannot activate until confirmed.</div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" style="flex:1" onclick="confirmAmberRx('500mg')">Confirm 500mg</button>
+        <button class="btn btn-soft" style="flex:1" onclick="confirmAmberRx('Ask Pharmacist')">Flag for Pharmacist</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    // =========================================================================
+    // 1. NINE NATIVE LANGUAGES DICTIONARY (BRD §7 — All 9 Mandatory Languages)
+    // =========================================================================
+    const I18N = {
+      en: {
+        locale: 'en-IN',
+        emergStrip: 'Emergency? Call free anytime',
+        navHome: 'Home', navMeds: 'Medicines', navSpeak: 'Speak', navCare: 'Care', navSOS: 'SOS',
+        heroTitle: 'Just Tap & Speak',
+        heroSub: 'Tell me what you need — medicines, doctor, lab test, or ambulance.',
+        simpleChip: 'Simple Mode', voiceChip: 'Voice Readout', contrastChip: 'High Contrast',
+        tileMeds: "Today's Medicines", tileMedsSub: 'Morning, noon & night pillbox',
+        tileShop: 'Buy Medicines', tileShopSub: 'Compare stock & Jan Aushadhi',
+        tileCare: 'Doctors & Lab Tests', tileCareSub: 'Video consult, scans & home nurse',
+        tileSOS: 'Emergency SOS', tileSOSSub: 'Ambulance, specialist & blood',
+        taken: 'Taken', snooze: 'Snooze 15m',
+        voiceChips: ['Show morning medicines', 'Buy BP tablets nearby', 'Book blood test at home', 'Emergency chest pain'],
+        spokenWelcome: 'Welcome to AarogyaTwin. Tap the microphone and tell me what you need.'
+      },
+      te: {
+        locale: 'te-IN',
+        emergStrip: 'అత్యవసరమా? ఎప్పుడైనా ఉచితంగా కాల్ చేయండి',
+        navHome: 'హోమ్', navMeds: 'మందులు', navSpeak: 'మాట్లాడండి', navCare: 'వైద్యం', navSOS: 'అత్యవసరం',
+        heroTitle: 'నొక్కి మాట్లాడండి',
+        heroSub: 'మందులు, డాక్టర్, రక్త పరీక్ష లేదా ఆంబులెన్స్ — తెలుగులో చెప్పండి.',
+        simpleChip: 'సులభ మోడ్', voiceChip: 'వాయిస్ చదువు', contrastChip: 'హై కాంట్రాస్ట్',
+        tileMeds: 'నేటి మందులు', tileMedsSub: 'ఉదయం, మధ్యాహ్నం, రాత్రి మాత్రలు',
+        tileShop: 'మందులు కొనండి', tileShopSub: 'దగ్గరి షాపు & జన ఔషధి ధరలు',
+        tileCare: 'డాక్టర్ & పరీక్షలు', tileCareSub: 'వీడియో డాక్టర్, స్కాన్ & హోమ్ నర్స్',
+        tileSOS: 'అత్యవసర SOS', tileSOSSub: 'ఆంబులెన్స్, డాక్టర్ & రక్తం',
+        taken: 'వేసుకున్నాను', snooze: '15 ని. ఆగు',
+        voiceChips: ['ఉదయం మందులు చూపించు', 'నాన్న బిపి మందులు ఆర్డర్ చెయ్యి', 'డాక్టర్ అపాయింట్‌మెంట్ కావాలి', 'ఛాతీ నొప్పి అత్యవసరం'],
+        spokenWelcome: 'ఆరోగ్యట్విన్‌కు స్వాగతం. మీకు ఏమి కావాలో మైక్ నొక్కి తెలుగులో చెప్పండి.'
+      },
+      hi: {
+        locale: 'hi-IN',
+        emergStrip: 'आपातकाल? कभी भी मुफ्त कॉल करें',
+        navHome: 'होम', navMeds: 'दवाइयां', navSpeak: 'बोलें', navCare: 'इलाज', navSOS: 'SOS',
+        heroTitle: 'दबाएं और बोलें',
+        heroSub: 'दवाई, डॉक्टर, जांच या एम्बुलेंस — अपनी भाषा में बोलें।',
+        simpleChip: 'आसान मोड', voiceChip: 'आवाज़ पढ़ें', contrastChip: 'हाई कॉन्ट्रास्ट',
+        tileMeds: 'आज की दवाइयां', tileMedsSub: 'सुबह, दोपहर और रात की गोली',
+        tileShop: 'दवाई खरीदें', tileShopSub: 'नज़दीकी दुकान और जन औषधि',
+        tileCare: 'डॉक्टर और जांच', tileCareSub: 'वीडियो डॉक्टर, लैब और होम नर्स',
+        tileSOS: 'इमरजेंसी SOS', tileSOSSub: 'एम्बुलेंस, डॉक्टर और रक्त',
+        taken: 'ले ली', snooze: '15 मि. रुकें',
+        voiceChips: ['सुबह की दवाई दिखाओ', 'बीपी की दवाई मंगवाओ', 'घर पर खून की जांच बुक करो', 'सीने में दर्द इमरजेंसी'],
+        spokenWelcome: 'आरोग्यट्विन में आपका स्वागत है। माइक दबाएं और बताएं आपको क्या चाहिए।'
+      },
+      ta: {
+        locale: 'ta-IN',
+        emergStrip: 'அவசரமா? எப்போதும் இலவசமாக அழைக்கவும்',
+        navHome: 'முகப்பு', navMeds: 'மருந்து', navSpeak: 'பேசுங்கள்', navCare: 'மருத்துவம்', navSOS: 'அவசரம்',
+        heroTitle: 'தொட்டு பேசுங்கள்',
+        heroSub: 'மருந்து, மருத்துவர், பரிசோதனை அல்லது ஆம்புலன்ஸ் — தமிழில் சொல்லுங்கள்.',
+        simpleChip: 'எளிய முறை', voiceChip: 'குரல் படிப்பு', contrastChip: 'அதிக தெளிவு',
+        tileMeds: 'இன்றைய மருந்துகள்', tileMedsSub: 'காலை, மதியம், இரவு மாத்திரை',
+        tileShop: 'மருந்து வாங்கு', tileShopSub: 'அருகிலுள்ள கடை & ஜன் ஔஷதி',
+        tileCare: 'மருத்துவர் & பரிசோதனை', tileCareSub: 'வீடியோ டாக்டர், ஸ்கேன் & நர்ஸ்',
+        tileSOS: 'அவசர SOS', tileSOSSub: 'ஆம்புலன்ஸ், நிபுணர் & இரத்தம்',
+        taken: 'எடுத்தேன்', snooze: '15 நிமிடம்',
+        voiceChips: ['காலை மருந்து காட்டு', 'மருந்து ஆர்டர் செய்', 'மருத்துவர் ஆலோசனை', 'நெஞ்சு வலி அவசரம்'],
+        spokenWelcome: 'ஆரோக்யாட்வின் வரவேற்கிறது. மைக்கை தொட்டு தமிழில் பேசுங்கள்.'
+      },
+      mr: {
+        locale: 'mr-IN',
+        emergStrip: 'आणीबाणी? कधीही मोफत कॉल करा',
+        navHome: 'मुख्य', navMeds: 'औषधे', navSpeak: 'बोला', navCare: 'उपचार', navSOS: 'SOS',
+        heroTitle: 'दाबा आणि बोला',
+        heroSub: 'औषधे, डॉक्टर, चाचणी किंवा रुग्णवाहिका — मराठीत बोला.',
+        simpleChip: 'सोपा मोड', voiceChip: 'आवाज वाचन', contrastChip: 'उच्च कॉन्ट्रास्ट',
+        tileMeds: 'आजची औषधे', tileMedsSub: 'सकाळ, दुपार आणि रात्रीच्या गोळ्या',
+        tileShop: 'औषधे खरेदी करा', tileShopSub: 'जवळचे दुकान व जन औषधी',
+        tileCare: 'डॉक्टर व चाचण्या', tileCareSub: 'व्हिडिओ डॉक्टर, लॅब व होम नर्स',
+        tileSOS: 'आणीबाणी SOS', tileSOSSub: 'रुग्णवाहिका, डॉक्टर व रक्त',
+        taken: 'घेतली', snooze: '15 मि. थांबा',
+        voiceChips: ['सकाळची औषधे दाखवा', 'औषधे मागवा', 'डॉक्टर बुक करा', 'छातीत दुखणे आणीबाणी'],
+        spokenWelcome: 'आरोग्यट्विनमध्ये स्वागत आहे. माइक दाबून मराठीत बोला.'
+      },
+      kn: {
+        locale: 'kn-IN',
+        emergStrip: 'ತುರ್ತು ಪರಿಸ್ಥಿತಿಯೇ? ಉಚಿತ ಕರೆ ಮಾಡಿ',
+        navHome: 'ಮನೆ', navMeds: 'ಔಷಧಿ', navSpeak: 'ಮಾತನಾಡಿ', navCare: 'ಆರೈಕೆ', navSOS: 'ತುರ್ತು',
+        heroTitle: 'ಒತ್ತಿ ಮಾತನಾಡಿ',
+        heroSub: 'ಔಷಧಿ, ವೈದ್ಯರು, ಪರೀಕ್ಷೆ ಅಥವಾ ಆಂಬ್ಯುಲೆನ್ಸ್ — ಕನ್ನಡದಲ್ಲಿ ಹೇಳಿ.',
+        simpleChip: 'ಸರಳ ಮೋಡ್', voiceChip: 'ಧ್ವನಿ ಓದು', contrastChip: 'ಹೆಚ್ಚು ಸ್ಪಷ್ಟತೆ',
+        tileMeds: 'ಇಂದಿನ ಔಷಧಿಗಳು', tileMedsSub: 'ಬೆಳಿಗ್ಗೆ, ಮಧ್ಯಾಹ್ನ, ರಾತ್ರಿ ಮಾತ್ರೆ',
+        tileShop: 'ಔಷಧಿ ಖರೀದಿ', tileShopSub: 'ಹತ್ತಿರದ ಅಂಗಡಿ & ಜನ ಔಷಧಿ',
+        tileCare: 'ವೈದ್ಯರು & ಪರೀಕ್ಷೆ', tileCareSub: 'ವೀಡಿಯೊ ವೈದ್ಯರು, ಸ್ಕ್ಯಾನ್ & ನರ್ಸ್',
+        tileSOS: 'ತುರ್ತು SOS', tileSOSSub: 'ಆಂಬ್ಯುಲೆನ್ಸ್, ವೈದ್ಯರು & ರಕ್ತ',
+        taken: 'ತೆಗೆದುಕೊಂಡೆ', snooze: '15 ನಿಮಿಷ',
+        voiceChips: ['ಬೆಳಿಗ್ಗೆ ಔಷಧಿ ತೋರಿಸಿ', 'ಔಷಧಿ ಆರ್ಡರ್ ಮಾಡಿ', 'ವೈದ್ಯರನ್ನು ಬುಕ್ ಮಾಡಿ', 'ಎದೆ ನೋವು ತುರ್ತು'],
+        spokenWelcome: 'ಆರೋಗ್ಯಟ್ವಿನ್‌ಗೆ ಸ್ವಾಗತ. ಮೈಕ್ ಒತ್ತಿ ಕನ್ನಡದಲ್ಲಿ ಮಾತನಾಡಿ.'
+      },
+      bn: {
+        locale: 'bn-IN',
+        emergStrip: 'জরুরি অবস্থা? বিনামূল্যে কল করুন',
+        navHome: 'হোম', navMeds: 'ওষুধ', navSpeak: 'বলুন', navCare: 'সেবা', navSOS: 'SOS',
+        heroTitle: 'ট্যাপ করে বলুন',
+        heroSub: 'ওষুধ, ডাক্তার, পরীক্ষা বা অ্যাম্বুলেন্স — বাংলায় বলুন।',
+        simpleChip: 'সহজ মোড', voiceChip: 'ভয়েস পড়া', contrastChip: 'হাই কনট্রাস্ট',
+        tileMeds: 'আজকের ওষুধ', tileMedsSub: 'সকাল, দুপুর ও রাতের ওষুধ',
+        tileShop: 'ওষুধ কিনুন', tileShopSub: 'কাছের দোকান ও জন ঔষধি',
+        tileCare: 'ডাক্তার ও পরীক্ষা', tileCareSub: 'ভিডিও ডাক্তার, ল্যাব ও নার্স',
+        tileSOS: 'জরুরি SOS', tileSOSSub: 'অ্যাম্বুলেন্স, ডাক্তার ও রক্ত',
+        taken: 'খেয়েছি', snooze: '১৫ মি. পরে',
+        voiceChips: ['সকালের ওষুধ দেখাও', 'ওষুধ অর্ডার করো', 'ডাক্তার বুক করো', 'বুকে ব্যথা জরুরি'],
+        spokenWelcome: 'আরোগ্যটুইনে স্বাগতম। মাইকে ট্যাপ করে বাংলায় বলুন।'
+      },
+      gu: {
+        locale: 'gu-IN',
+        emergStrip: 'કટોકટી? ગમે ત્યારે મફત કોલ કરો',
+        navHome: 'હોમ', navMeds: 'દવાઓ', navSpeak: 'બોલો', navCare: 'સારવાર', navSOS: 'SOS',
+        heroTitle: 'દબાવો અને બોલો',
+        heroSub: 'દવા, ડૉક્ટર, ટેસ્ટ કે એમ્બ્યુલન્સ — ગુજરાતીમાં બોલો.',
+        simpleChip: 'સરળ મોડ', voiceChip: 'અવાજ વાંચન', contrastChip: 'હાઈ કોન્ટ્રાસ્ટ',
+        tileMeds: 'આજની દવાઓ', tileMedsSub: 'સવાર, બપોર અને રાતની ગોળી',
+        tileShop: 'દવા ખરીદો', tileShopSub: 'નજીકની દુકાન અને જન ઔષધિ',
+        tileCare: 'ડૉક્ટર અને ટેસ્ટ', tileCareSub: 'વીડિયો ડૉક્ટર, લેબ અને નર્સ',
+        tileSOS: 'ઇમરજન્સી SOS', tileSOSSub: 'એમ્બ્યુલન્સ, ડૉક્ટર અને રક્ત',
+        taken: 'લીધી', snooze: '15 મિનિટ',
+        voiceChips: ['સવારની દવા બતાવો', 'દવા ઓર્ડર કરો', 'ડૉક્ટર બુક કરો', 'છાતીમાં દુખાવો ઇમરજન્સી'],
+        spokenWelcome: 'આરોગ્યટ્વિનમાં સ્વાગત છે. માઇક દબાવીને ગુજરાતીમાં બોલો.'
+      },
+      ml: {
+        locale: 'ml-IN',
+        emergStrip: 'അടിയന്തരാവസ്ഥ? സൗജന്യമായി വിളിക്കുക',
+        navHome: 'ഹോം', navMeds: 'മരുന്നുകൾ', navSpeak: 'സംസാരിക്കുക', navCare: 'ചികിത്സ', navSOS: 'SOS',
+        heroTitle: 'തൊട്ട് സംസാരിക്കുക',
+        heroSub: 'മരുന്ന്, ഡോക്ടർ, പരിശോധന അല്ലെങ്കിൽ ആംബുലൻസ് — മലയാളത്തിൽ പറയുക.',
+        simpleChip: 'ലളിത മോഡ്', voiceChip: 'ശബ്ദ വായന', contrastChip: 'ഹൈ കോൺട്രാസ്റ്റ്',
+        tileMeds: 'ഇന്നത്തെ മരുന്നുകൾ', tileMedsSub: 'രാവിലെ, ഉച്ചയ്ക്ക്, രാത്രി ഗുളിക',
+        tileShop: 'മരുന്ന് വാങ്ങുക', tileShopSub: 'അടുത്ത കട & ജൻ ഔഷധി',
+        tileCare: 'ഡോക്ടർ & ലാബ്', tileCareSub: 'വീഡിയോ ഡോക്ടർ, സ്കാൻ & നഴ്സ്',
+        tileSOS: 'അടിയന്തര SOS', tileSOSSub: 'ആംബുലൻസ്, ഡോക്ടർ & രക്തം',
+        taken: 'കഴിച്ചു', snooze: '15 മിനിറ്റ്',
+        voiceChips: ['രാവിലത്തെ മരുന്ന് കാണിക്കൂ', 'മരുന്ന് ഓർഡർ ചെയ്യൂ', 'ഡോക്ടറെ ബുക്ക് ചെയ്യൂ', 'നെഞ്ചുവേദന അടിയന്തരം'],
+        spokenWelcome: 'ആരോഗ്യട്വിന്നിലേക്ക് സ്വാഗതം. മൈക്ക് തൊട്ട് മലയാളത്തിൽ സംസാരിക്കുക.'
+      }
+    };
+
+    // =========================================================================
+    // 2. APPLICATION STATE (Every BRD Toggle, Member, Quote Lock & SOS Timer)
+    // =========================================================================
+    const MEMBERS = {
+      father: { id: 'father', initial: 'R', name: 'Ramesh (Father)', sub: '72 yrs · IST (Visakhapatnam) · DPDP §14', blood: 'O+', allergies: 'Penicillin', alerts: 'Aspirin 75mg (Anticoagulant)' },
+      mother: { id: 'mother', initial: 'L', name: 'Lakshmi (Mother)', sub: '67 yrs · IST (Visakhapatnam) · Verified', blood: 'B+', allergies: 'Sulfa Drugs', alerts: 'Insulin Glargine' },
+      minor: { id: 'minor', initial: 'A', name: 'Aarav (Son · Minor)', sub: '9 yrs · DigiLocker Guardian Verified · 0 Tracking', blood: 'O+', allergies: 'None known', alerts: 'Pediatric Profile' },
+      self: { id: 'self', initial: 'D', name: 'Dinesh (Caregiver)', sub: 'NRI / Proxy · Care Time IST · Display Local', blood: 'O+', allergies: 'None', alerts: 'Primary Account' }
+    };
+
+    const STATE = {
+      lang: 'en',
+      workspace: 'consumer',
+      desktopMode: false,
+      tab: 'home',
+      medSubTab: 'pillbox',
+      careSubTab: 'doctors',
+      sosSubTab: 'rescue',
+      providerSubTab: 'hospital',
+      memberId: 'father',
+      simpleMode: false,
+      highContrast: false,
+      textScale: 'normal', // normal | large | xl
+      toggles: {
+        voiceAutoRead: true,       // FR-AI-VOICE-01 & NFR-05
+        nearbyStockOnly: true,     // FR-RXPHARM-02
+        janAushadhiCompare: true,  // FR-RXPHARM-01
+        icuRareStock247: false,    // Loop 1/4
+        refillNudges52: true,      // FR-REFILL-02
+        lockScreenCard: true,      // FR-AUTH-03
+        doctorTwinGrant: true,     // FR-DOC-SOS-04 / INV-08
+        callRecordingConsent: false, // FR-AI-VOICE-02
+        districtHealthOptIn: false,  // FR-TWIN-05
+        offlinePreview: false,     // NFR-04
+        companionPass1Hr: false,   // FR-AUTH-02
+        dpdpNomineeActive: true,   // PATCH-05 DPDP §14
+        scopeView: true,
+        scopeReminders: true,
+        scopeBook: true,
+        scopePay: false,
+        hospIcuBedOpen: true,      // Loop 1 Hospital
+        pharmIcuLive: true         // Loop 1 Pharmacy
+      },
+      doses: [
+        { id: 1, slot: 'Morning · Before Food', name: 'Telma 40mg', salt: 'Telmisartan', color: '#E0F2FE', pillColor: '#0284C7', time: '8:00 AM', status: 'due', daysLeft: 6 },
+        { id: 2, slot: 'Morning · After Food', name: 'Glycomet 500mg', salt: 'Metformin', color: '#FEF3C7', pillColor: '#D97706', time: '8:30 AM', status: 'amber', daysLeft: 4 },
+        { id: 3, slot: 'Night · After Food', name: 'Ecosprin 75mg', salt: 'Aspirin', color: '#FCE7F3', pillColor: '#DB2777', time: '9:00 PM', status: 'scheduled', daysLeft: 12 }
+      ],
+      cart: [
+        { id: 'c1', name: 'Telma 40mg (Strip of 15)', salt: 'Telmisartan 40mg', brandPrice: 235, janPrice: 38, qty: 1, looseAllowed: false, selected: true },
+        { id: 'c2', name: 'Glycomet 500mg (Strip of 10)', salt: 'Metformin 500mg', brandPrice: 44, janPrice: 12, qty: 2, looseAllowed: true, selected: true }
+      ],
+      quoteSeconds: 598, // 10-minute locked quote (FR-PROV-CTRL-08)
+      sosActive: false,
+      sosSeconds: 0,
+      sosProblem: 'Chest Pain',
+      sosDoctorStatus: 'ON_DUTY_AVAILABLE', // ALERTING -> RINGING (15s) -> CASCADED (20s) -> ACCEPTED
+      sosAmbulanceState: 'READY', // REQUESTED -> ASSIGNED -> EN_ROUTE -> UPGRADED_ICU
+      sosMediaMode: 'VIDEO', // VIDEO -> AUDIO -> MASKED_CALL
+      bloodVerified: true,
+      bloodRingKm: 5,
+      nhcxEligibility: 'IDLE' // IDLE -> PENDING_202 -> ELIGIBLE
+    };
+
+    let quoteTimer = null;
+    let sosTimer = null;
+
+    // =========================================================================
+    // 3. SPEECH SYNTHESIS (TTS) & RECOGNITION (ASR) ENGINE
+    // =========================================================================
+    function speakText(text) {
+      if (!STATE.toggles.voiceAutoRead || !('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel(); // Barge-in stop (<250ms BRD §7)
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = I18N[STATE.lang].locale;
+        u.rate = STATE.simpleMode ? 0.92 : 1.0;
+        window.speechSynthesis.speak(u);
+      } catch (e) {}
+    }
+
+    function announce(msg, shouldSpeak = true) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.add('show');
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => toast.classList.remove('show'), 3200);
+      if (shouldSpeak) speakText(msg);
+    }
+
+    function startLiveRecognition() {
+      const statusEl = document.getElementById('voiceStatusText');
+      const wave = document.getElementById('voiceWave');
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        statusEl.textContent = 'Browser mic API unavailable here — type above or tap any voice command chip below.';
+        return;
+      }
+      const rec = new SpeechRec();
+      rec.lang = I18N[STATE.lang].locale;
+      rec.interimResults = true;
+      rec.maxAlternatives = 1;
+      wave.style.opacity = '1';
+      statusEl.textContent = 'Listening in ' + document.getElementById('langSelect').selectedOptions[0].text + '... Speak now!';
+
+      rec.onresult = (event) => {
+        const transcript = event.results[0][0].transcript;
+        document.getElementById('voiceTranscript').value = transcript;
+        if (event.results[0].isFinal) {
+          wave.style.opacity = '0.35';
+          executeVoiceCommand(transcript);
+        }
+      };
+      rec.onerror = () => {
+        wave.style.opacity = '0.35';
+        statusEl.textContent = 'Could not access microphone. Tap any command chip below or type your command.';
+      };
+      rec.onend = () => { wave.style.opacity = '0.35'; };
+      try { rec.start(); } catch (e) { statusEl.textContent = 'Tap a voice command chip below to test.'; }
+    }
+
+    function executeVoiceCommand(rawText) {
+      const q = (rawText || '').trim().toLowerCase();
+      if (!q) return;
+      const replyBox = document.getElementById('voiceReplyBox');
+      const replyText = document.getElementById('voiceReplyText');
+      replyBox.classList.remove('hidden');
+
+      // Language switch by voice
+      if (q.includes('telugu') || q.includes('తెలుగు')) {
+        setLanguage('te');
+        replyText.textContent = 'భాష తెలుగులోకి మార్చబడింది.';
+        speakText(replyText.textContent);
+        setTimeout(closeVoiceModal, 900);
+        return;
+      }
+      if (q.includes('hindi') || q.includes('हिन्दी') || q.includes('हिंदी')) {
+        setLanguage('hi');
+        replyText.textContent = 'भाषा हिन्दी में बदल दी गई है।';
+        speakText(replyText.textContent);
+        setTimeout(closeVoiceModal, 900);
+        return;
+      }
+      if (q.includes('tamil') || q.includes('தமிழ்')) {
+        setLanguage('ta');
+        replyText.textContent = 'மொழி தமிழுக்கு மாற்றப்பட்டது.';
+        speakText(replyText.textContent);
+        setTimeout(closeVoiceModal, 900);
+        return;
+      }
+
+      // Simple / Elder Mode by voice
+      if (q.includes('simple') || q.includes('easy') || q.includes('పెద్ద') || q.includes('आसान')) {
+        if (!STATE.simpleMode) toggleSimpleMode();
+        replyText.textContent = 'Switched to Simple Voice-First Mode with large buttons.';
+        speakText(replyText.textContent);
+        setTimeout(closeVoiceModal, 900);
+        return;
+      }
+
+      // Emergency SOS / Ambulance / Chest pain / Blood
+      if (q.includes('sos') || q.includes('emergency') || q.includes('ambulance') || q.includes('chest') || q.includes('blood') ||
+          q.includes('అత్యవసర') || q.includes('ఛాతీ') || q.includes('इमरजेंसी') || q.includes('सीने') || q.includes('அவசர') || q.includes('आणीबाणी') || q.includes('ತುರ್ತು') || q.includes('জরুরি') || q.includes('અડિય') || q.includes('അടിയന്തര')) {
+        STATE.workspace = 'consumer';
+        STATE.tab = 'sos';
+        STATE.sosSubTab = q.includes('blood') || q.includes('రక్తం') ? 'blood' : 'rescue';
+        replyText.textContent = 'Opening Emergency SOS immediately. Ambulance & on-duty specialist ready.';
+        speakText(replyText.textContent);
+        syncStudioPills();
+        render();
+        setTimeout(closeVoiceModal, 850);
+        return;
+      }
+
+      // Buy / Order Medicines
+      if (q.includes('buy') || q.includes('order') || q.includes('bp') || q.includes('pharmacy') || q.includes('shop') ||
+          q.includes('ఆర్డర్') || q.includes('కొనండి') || q.includes('मंगवाओ') || q.includes('खरीद') || q.includes('ஆர்டர்') || q.includes('मागवा')) {
+        STATE.workspace = 'consumer';
+        STATE.tab = 'medicines';
+        STATE.medSubTab = 'shop';
+        replyText.textContent = "Opened Father's BP prescription basket with nearby live stock & Jan Aushadhi comparison.";
+        speakText(replyText.textContent);
+        syncStudioPills();
+        render();
+        setTimeout(closeVoiceModal, 850);
+        return;
+      }
+
+      // Morning / Daily Medicines Pillbox
+      if (q.includes('medicine') || q.includes('tablet') || q.includes('pill') || q.includes('morning') ||
+          q.includes('మందులు') || q.includes('దవ') || q.includes('दवाई') || q.includes('மருந்து') || q.includes('औषधे') || q.includes('ಔಷಧಿ') || q.includes('ওষুধ') || q.includes('દવા') || q.includes('മരുന്ന്')) {
+        STATE.workspace = 'consumer';
+        STATE.tab = 'medicines';
+        STATE.medSubTab = 'pillbox';
+        replyText.textContent = "Showing today's morning, noon, and night medicines.";
+        speakText(replyText.textContent);
+        syncStudioPills();
+        render();
+        setTimeout(closeVoiceModal, 850);
+        return;
+      }
+
+      // Lab Test / Blood Test / Scan
+      if (q.includes('lab') || q.includes('test') || q.includes('scan') || q.includes('x-ray') || q.includes('mri') ||
+          q.includes('పరీక్ష') || q.includes('जांच') || q.includes('பரிசோதனை')) {
+        STATE.workspace = 'consumer';
+        STATE.tab = 'care';
+        STATE.careSubTab = 'labs';
+        replyText.textContent = 'Opened All-in-One Lab & Scan matcher with home blood pickup.';
+        speakText(replyText.textContent);
+        syncStudioPills();
+        render();
+        setTimeout(closeVoiceModal, 850);
+        return;
+      }
+
+      // Nurse / Attendant
+      if (q.includes('nurse') || q.includes('attendant') || q.includes('home care') || q.includes('నర్స్') || q.includes('नर्स')) {
+        STATE.workspace = 'consumer';
+        STATE.tab = 'care';
+        STATE.careSubTab = 'homecare';
+        replyText.textContent = 'Opened Home Nursing & Bedside Attendant booking.';
+        speakText(replyText.textContent);
+        syncStudioPills();
+        render();
+        setTimeout(closeVoiceModal, 850);
+        return;
+      }
+
+      // Doctor / Appointment
+      if (q.includes('doctor') || q.includes('appointment') || q.includes('call') ||
+          q.includes('డాక్టర్') || q.includes('डॉक्टर') || q.includes('மருத்துவர்') || q.includes('ವೈದ್ಯ') || q.includes('ডাক্তার') || q.includes('ഡോക്ടർ')) {
+        STATE.workspace = 'consumer';
+        STATE.tab = 'care';
+        STATE.careSubTab = 'doctors';
+        replyText.textContent = 'Opened verified doctors and AI voice clinic appointment booking.';
+        speakText(replyText.textContent);
+        syncStudioPills();
+        render();
+        setTimeout(closeVoiceModal, 850);
+        return;
+      }
+
+      // Revoke / Privacy / Toggles
+      if (q.includes('revoke') || q.includes('stop sharing') || q.includes('privacy')) {
+        STATE.toggles.doctorTwinGrant = false;
+        replyText.textContent = 'Doctor access to your Family Health Twin has been revoked immediately.';
+        speakText(replyText.textContent);
+        render();
+        setTimeout(closeVoiceModal, 900);
+        return;
+      }
+
+      // Default helpful response
+      replyText.textContent = `Heard "${rawText}". You can say: Morning medicines, Buy BP tablets, Book doctor, Lab test, or Emergency SOS.`;
+      speakText(replyText.textContent);
+    }
+
+    // =========================================================================
+    // 4. CORE NAVIGATION, WORKSPACE & TOGGLE HANDLERS
+    // =========================================================================
+    function setLanguage(code) {
+      STATE.lang = code;
+      document.getElementById('langSelect').value = code;
+      const t = I18N[code];
+      document.getElementById('txt-emerg-strip').textContent = t.emergStrip;
+      document.getElementById('lblSimpleChip').textContent = t.simpleChip;
+      document.getElementById('lblVoiceChip').textContent = t.voiceChip;
+      document.getElementById('lblContrastChip').textContent = t.contrastChip;
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        if (t[key]) el.textContent = t[key];
+      });
+      render();
+      announce(t.spokenWelcome);
+    }
+
+    function toggleSimpleMode() {
+      STATE.simpleMode = !STATE.simpleMode;
+      document.getElementById('appShell').setAttribute('data-simple', String(STATE.simpleMode));
+      document.getElementById('chipSimple').classList.toggle('on', STATE.simpleMode);
+      render();
+      announce(STATE.simpleMode ? 'Simple Voice-First Mode enabled. Large icons and spoken guidance are on.' : 'Standard Mode enabled.');
+    }
+
+    function toggleContrast() {
+      STATE.highContrast = !STATE.highContrast;
+      document.getElementById('appShell').setAttribute('data-contrast', STATE.highContrast ? 'high' : 'normal');
+      document.getElementById('chipContrast').classList.toggle('on', STATE.highContrast);
+      announce(STATE.highContrast ? 'High Contrast Mode enabled (WCAG 2.2 AAA).' : 'Standard contrast restored.');
+    }
+
+    function cycleTextScale() {
+      const order = ['normal', 'large', 'xl'];
+      const labels = { normal: 'A+ Text: Normal', large: 'A+ Text: Large (18pt)', xl: 'A+ Text: Extra Large' };
+      STATE.textScale = order[(order.indexOf(STATE.textScale) + 1) % order.length];
+      document.getElementById('appShell').setAttribute('data-scale', STATE.textScale);
+      document.getElementById('lblTextChip').textContent = labels[STATE.textScale];
+      announce('Text size set to ' + STATE.textScale);
+    }
+
+    function toggleViewport() {
+      STATE.desktopMode = !STATE.desktopMode;
+      document.getElementById('appShell').classList.toggle('desktop-mode', STATE.desktopMode);
+      document.getElementById('btn-viewport').textContent = STATE.desktopMode ? 'Mobile Frame' : 'Desktop View';
+    }
+
+    function toggleSetting(key, customMsg) {
+      STATE.toggles[key] = !STATE.toggles[key];
+      if (key === 'voiceAutoRead') {
+        document.getElementById('chipVoiceRead').classList.toggle('on', STATE.toggles.voiceAutoRead);
+      }
+      if (key === 'offlinePreview') {
+        document.getElementById('offlineBanner').classList.toggle('visible', STATE.toggles.offlinePreview);
+      }
+      render();
+      if (customMsg) announce(customMsg);
+      else announce(`${key.replace(/([A-Z])/g, ' $1')} ${STATE.toggles[key] ? 'enabled' : 'disabled'}.`, key !== 'voiceAutoRead' || STATE.toggles.voiceAutoRead);
+    }
+
+    function setWorkspace(ws) {
+      STATE.workspace = ws;
+      if (ws === 'consumer') STATE.tab = 'home';
+      syncStudioPills();
+      document.getElementById('bottomNav').classList.toggle('hidden', ws !== 'consumer');
+      document.getElementById('modeStrip').classList.toggle('hidden', ws !== 'consumer' && ws !== 'public_sos');
+      render();
+    }
+
+    function syncStudioPills() {
+      ['consumer', 'public_sos', 'clinician', 'provider', 'privacy'].forEach(id => {
+        document.getElementById('ws-' + id).classList.toggle('active', STATE.workspace === id);
+      });
+    }
+
+    function navigate(tab) {
+      STATE.workspace = 'consumer';
+      STATE.tab = tab;
+      syncStudioPills();
+      document.getElementById('bottomNav').classList.remove('hidden');
+      document.getElementById('modeStrip').classList.remove('hidden');
+      ['home', 'medicines', 'care', 'sos'].forEach(id => {
+        const el = document.getElementById('nav-' + id);
+        if (el) el.classList.toggle('active', tab === id);
+      });
+      document.getElementById('btnAllToggles').classList.toggle('active', tab === 'settings');
+      render();
+      document.getElementById('appMain').scrollTop = 0;
+    }
+
+    // =========================================================================
+    // 5. INTERACTIVE ACTIONS (Pillbox, Amber Rx, Cart, SOS Clocks, NHCX)
+    // =========================================================================
+    function markDose(id, status) {
+      const d = STATE.doses.find(x => x.id === id);
+      if (!d) return;
+      d.status = status;
+      if (status === 'taken') d.daysLeft = Math.max(0, d.daysLeft - 1);
+      render();
+      announce(status === 'taken' ? `${d.name} marked as taken. One occurrence recorded.` : `${d.name} snoozed for 15 minutes.`);
+    }
+
+    function confirmAmberRx(choice) {
+      closeModal('citationModal');
+      const d = STATE.doses.find(x => x.id === 2);
+      if (d && choice === '500mg') {
+        d.status = 'due';
+        announce('Verified Glycomet 500mg against source prescription. Schedule activated.');
+      } else {
+        announce('Flagged Glycomet strength for licensed pharmacist review.');
+      }
+      render();
+    }
+
+    function toggleCartItem(id) {
+      const item = STATE.cart.find(c => c.id === id);
+      if (item) { item.selected = !item.selected; render(); }
+    }
+
+    function adjustCartQty(id, delta) {
+      const item = STATE.cart.find(c => c.id === id);
+      if (item) { item.qty = Math.max(1, item.qty + delta); render(); }
+    }
+
+    function startQuoteClock() {
+      if (quoteTimer) return;
+      quoteTimer = setInterval(() => {
+        if (STATE.quoteSeconds > 0) STATE.quoteSeconds--;
+        const el = document.getElementById('quoteCountdown');
+        if (el) {
+          const m = Math.floor(STATE.quoteSeconds / 60);
+          const s = String(STATE.quoteSeconds % 60).padStart(2, '0');
+          el.textContent = `${m}:${s}`;
+        }
+      }, 1000);
+    }
+
+    function triggerEmergencySOS(problem) {
+      if (problem) STATE.sosProblem = problem;
+      STATE.sosActive = true;
+      STATE.sosSeconds = 0;
+      STATE.sosDoctorStatus = 'ALERTING';
+      STATE.sosAmbulanceState = 'ASSIGNED';
+      clearInterval(sosTimer);
+      sosTimer = setInterval(() => {
+        STATE.sosSeconds++;
+        if (STATE.sosSeconds === 5) STATE.sosAmbulanceState = 'EN_ROUTE (6 min ETA)';
+        if (STATE.sosSeconds === 15 && STATE.sosDoctorStatus === 'ALERTING') STATE.sosDoctorStatus = 'RINGING (15s Masked Ring)';
+        if (STATE.sosSeconds === 20 && STATE.sosDoctorStatus.startsWith('RINGING')) STATE.sosDoctorStatus = 'CASCADED (Backup Specialist)';
+        if (STATE.sosSeconds === 24 && STATE.sosDoctorStatus.startsWith('CASCADED')) STATE.sosDoctorStatus = 'ACCEPTED · Dr. Ananya Rao (Cardiology)';
+        if (STATE.tab === 'sos' || STATE.workspace === 'public_sos') render();
+      }, 1000);
+      render();
+      announce(`Emergency SOS started for ${STATE.sosProblem}. Ambulance dispatched and on-duty specialist alerted in parallel.`);
+    }
+
+    function stopEmergencySOS() {
+      clearInterval(sosTimer);
+      STATE.sosActive = false;
+      STATE.sosSeconds = 0;
+      STATE.sosDoctorStatus = 'ON_DUTY_AVAILABLE';
+      STATE.sosAmbulanceState = 'READY';
+      render();
+      announce('Emergency simulation reset.');
+    }
+
+    function triggerNHCXCheck() {
+      STATE.nhcxEligibility = 'PENDING_202';
+      render();
+      announce('NHCX CoverageEligibilityRequest sent. HTTP 202 queued; awaiting payer callback.');
+      setTimeout(() => {
+        STATE.nhcxEligibility = 'ELIGIBLE';
+        render();
+        announce('NHCX callback received: Policy Active, ₹5,00,000 balance, 10% co-pay.');
+      }, 1800);
+    }
+
+    // =========================================================================
+    // 6. MODALS
+    // =========================================================================
+    function openVoiceModal() {
+      const modal = document.getElementById('voiceModal');
+      const chipsWrap = document.getElementById('voiceDemoChips');
+      const t = I18N[STATE.lang];
+      chipsWrap.innerHTML = t.voiceChips.map(c =>
+        `<button class="btn btn-soft btn-sm" style="border-radius:999px" onclick="document.getElementById('voiceTranscript').value='${c}';executeVoiceCommand('${c}')">🗣️ ${c}</button>`
+      ).join('');
+      document.getElementById('voiceReplyBox').classList.add('hidden');
+      modal.classList.add('open');
+      speakText(t.heroSub);
+    }
+
+    function closeVoiceModal() {
+      document.getElementById('voiceModal').classList.remove('open');
+    }
+
+    function openMemberModal() {
+      const list = document.getElementById('memberList');
+      list.innerHTML = Object.values(MEMBERS).map(m => `
+        <button class="dose-item" style="width:100%;cursor:pointer;text-align:left;border:${m.id===STATE.memberId?'2px solid var(--brand)':'1px solid var(--border)'}" onclick="selectMember('${m.id}')">
+          <div style="display:flex;align-items:center;gap:12px">
+            <div class="avatar">${m.initial}</div>
+            <div>
+              <div style="font-weight:800">${m.name}</div>
+              <div style="font-size:0.78rem;color:var(--text-secondary)">${m.sub}</div>
+            </div>
+          </div>
+          ${m.id===STATE.memberId ? '<span class="badge badge-teal">Active</span>' : ''}
+        </button>
+      `).join('');
+      document.getElementById('memberModal').classList.add('open');
+    }
+
+    function selectMember(id) {
+      STATE.memberId = id;
+      const m = MEMBERS[id];
+      document.getElementById('headerAvatar').textContent = m.initial;
+      document.getElementById('headerMemberName').textContent = m.name;
+      document.getElementById('headerMemberSub').textContent = m.sub;
+      closeModal('memberModal');
+      render();
+      announce(`Switched active family profile to ${m.name}. Prior member cache cleared.`);
+    }
+
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+    // =========================================================================
+    // 7. VIEW RENDERERS (Simple, Spacious, Zero Clutter)
+    // =========================================================================
+    function render() {
+      const main = document.getElementById('appMain');
+      if (STATE.workspace === 'public_sos') {
+        main.innerHTML = renderEmergencyView(true);
+        return;
+      }
+      if (STATE.workspace === 'clinician') {
+        main.innerHTML = renderClinicianWorkspace();
+        return;
+      }
+      if (STATE.workspace === 'provider') {
+        main.innerHTML = renderProviderWorkspace();
+        return;
+      }
+      if (STATE.workspace === 'privacy') {
+        main.innerHTML = renderPrivacyVault();
+        return;
+      }
+
+      // Consumer Mobile/Web Shell
+      if (STATE.tab === 'home') main.innerHTML = renderConsumerHome();
+      else if (STATE.tab === 'medicines') main.innerHTML = renderMedicinesView();
+      else if (STATE.tab === 'care') main.innerHTML = renderCareView();
+      else if (STATE.tab === 'sos') main.innerHTML = renderEmergencyView(false);
+      else if (STATE.tab === 'settings') main.innerHTML = renderAllTogglesView();
+    }
+
+    function renderConsumerHome() {
+      const t = I18N[STATE.lang];
+      const amberDose = STATE.doses.find(d => d.status === 'amber');
+      const nextDose = STATE.doses.find(d => d.status === 'due');
+
+      return `
+        <!-- Hero Voice-First Navigator -->
+        <section class="voice-hero" aria-label="Voice Assistant">
+          <div class="voice-hero-top">
+            <button class="mic-hero-btn" onclick="openVoiceModal()" aria-label="Speak command">
+              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="8" y1="22" x2="16" y2="22"/></svg>
+            </button>
+            <div class="voice-hero-text">
+              <h2>${t.heroTitle}</h2>
+              <p>${t.heroSub}</p>
+            </div>
+          </div>
+          <div class="voice-chips">
+            ${t.voiceChips.slice(0, STATE.simpleMode ? 2 : 3).map(chip =>
+              `<button class="voice-chip" onclick="executeVoiceCommand('${chip}')">🗣️ "${chip}"</button>`
+            ).join('')}
+          </div>
+        </section>
+
+        <!-- 4 Unmistakable Core Picture Actions (Miller's Law: Zero Clutter) -->
+        <section>
+          <div class="section-title" style="margin-bottom:10px">
+            <span>What would you like to do?</span>
+            <button class="btn btn-soft btn-sm" style="min-height:34px;border-radius:999px" onclick="speakText('${t.tileMeds}, ${t.tileShop}, ${t.tileCare}, or ${t.tileSOS}')">🔊 Listen</button>
+          </div>
+          <div class="grid-2">
+            <div class="action-tile" tabindex="0" role="button" onclick="STATE.medSubTab='pillbox';navigate('medicines')">
+              <button class="speak-mini" aria-label="Read aloud" onclick="event.stopPropagation();speakText('${t.tileMeds}. ${t.tileMedsSub}')">🔊</button>
+              <div class="tile-icon" style="background:var(--brand-soft);color:var(--brand)">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10.5 20.5L3.5 13.5a4.95 4.95 0 1 1 7-7l7 7a4.95 4.95 0 0 1-7 7z"/><line x1="8.5" y1="8.5" x2="15.5" y2="15.5"/></svg>
+              </div>
+              <div>
+                <div class="tile-title">${t.tileMeds}</div>
+                <div class="tile-desc">${t.tileMedsSub}</div>
+              </div>
+            </div>
+
+            <div class="action-tile" tabindex="0" role="button" onclick="STATE.medSubTab='shop';navigate('medicines')">
+              <button class="speak-mini" aria-label="Read aloud" onclick="event.stopPropagation();speakText('${t.tileShop}. ${t.tileShopSub}')">🔊</button>
+              <div class="tile-icon" style="background:var(--success-soft);color:var(--success)">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/></svg>
+              </div>
+              <div>
+                <div class="tile-title">${t.tileShop}</div>
+                <div class="tile-desc">${t.tileShopSub}</div>
+              </div>
+            </div>
+
+            <div class="action-tile" tabindex="0" role="button" onclick="navigate('care')">
+              <button class="speak-mini" aria-label="Read aloud" onclick="event.stopPropagation();speakText('${t.tileCare}. ${t.tileCareSub}')">🔊</button>
+              <div class="tile-icon" style="background:var(--accent-blue-soft);color:var(--accent-blue)">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3"/><path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4"/><circle cx="20" cy="10" r="2"/></svg>
+              </div>
+              <div>
+                <div class="tile-title">${t.tileCare}</div>
+                <div class="tile-desc">${t.tileCareSub}</div>
+              </div>
+            </div>
+
+            <div class="action-tile sos-tile" tabindex="0" role="button" onclick="navigate('sos')">
+              <button class="speak-mini" aria-label="Read aloud" onclick="event.stopPropagation();speakText('${t.tileSOS}. ${t.tileSOSSub}')">🔊</button>
+              <div class="tile-icon" style="background:#FEE2E2;color:var(--danger)">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+              </div>
+              <div>
+                <div class="tile-title" style="color:var(--danger-dark)">${t.tileSOS}</div>
+                <div class="tile-desc">${t.tileSOSSub}</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Up Next: Single Focused Reminder (Never overwhelming) -->
+        ${nextDose ? `
+        <section class="card">
+          <div class="section-title">
+            <span>⏰ Next Medicine Due</span>
+            <span class="badge badge-teal">${nextDose.daysLeft} days left</span>
+          </div>
+          <div class="dose-item">
+            <div style="display:flex;align-items:center;gap:12px">
+              <div class="pill-visual" style="background:${nextDose.color}">
+                <div class="pill-shape" style="background:${nextDose.pillColor}"></div>
+              </div>
+              <div>
+                <div style="font-weight:800">${nextDose.name}</div>
+                <div style="font-size:0.8rem;color:var(--text-secondary)">${nextDose.slot} · ${nextDose.time}</div>
+              </div>
+            </div>
+            <button class="btn btn-success btn-sm" onclick="markDose(${nextDose.id}, 'taken')">✓ ${t.taken}</button>
+          </div>
+        </section>` : ''}
+
+        <!-- MedGemma 2 <0.85 Safety Check Banner (Only appears if an unverified Rx needs 1 tap) -->
+        ${amberDose ? `
+        <section class="card amber-alert hide-in-simple">
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">
+            <div>
+              <span class="badge badge-amber">1 Handwritten Dose Needs Check</span>
+              <div style="font-weight:800;margin-top:6px">Glycomet 500mg — Confidence 0.78</div>
+              <div style="font-size:0.8rem;color:#92400E">Safety rule: Confirm unclear handwriting before adding to daily reminders.</div>
+            </div>
+            <button class="btn btn-amber btn-sm" onclick="document.getElementById('citationModal').classList.add('open')">Verify</button>
+          </div>
+        </section>` : ''}
+
+        <!-- Refill Nudge (FR-REFILL-02: 5-day / 2-day alert) -->
+        ${STATE.toggles.refillNudges52 ? `
+        <section class="card hide-in-simple">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+            <div>
+              <span class="badge badge-blue">Refill Nudge · 4 Days Left</span>
+              <div style="font-weight:700;margin-top:5px">Glycomet 500mg running low</div>
+              <div style="font-size:0.78rem;color:var(--text-secondary)">One-tap refill with locked nearby stock &amp; Jan Aushadhi option.</div>
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="STATE.medSubTab='shop';navigate('medicines')">Refill</button>
+          </div>
+        </section>` : ''}
+      `;
+    }
+
+    function renderMedicinesView() {
+      const t = I18N[STATE.lang];
+      const totalBrand = STATE.cart.filter(c => c.selected).reduce((s, c) => s + c.brandPrice * c.qty, 0);
+      const totalJan = STATE.cart.filter(c => c.selected).reduce((s, c) => s + c.janPrice * c.qty, 0);
+      const mins = Math.floor(STATE.quoteSeconds / 60);
+      const secs = String(STATE.quoteSeconds % 60).padStart(2, '0');
+
+      return `
+        <div class="seg-tabs">
+          <button class="seg-tab ${STATE.medSubTab==='pillbox'?'active':''}" onclick="STATE.medSubTab='pillbox';render()">💊 Daily Pillbox</button>
+          <button class="seg-tab ${STATE.medSubTab==='shop'?'active':''}" onclick="STATE.medSubTab='shop';render()">🛒 Buy &amp; Compare</button>
+          <button class="seg-tab ${STATE.medSubTab==='scan'?'active':''}" onclick="STATE.medSubTab='scan';render()">📷 Scan Rx</button>
+        </div>
+
+        ${STATE.medSubTab === 'pillbox' ? `
+          <div class="section-title">
+            <span>Today's Schedule · ${MEMBERS[STATE.memberId].name}</span>
+            <button class="btn btn-soft btn-sm" onclick="announce('Morning: Telma 40mg before food. Glycomet 500mg after food. Night: Ecosprin 75mg.')">🔊 Read All</button>
+          </div>
+          ${STATE.doses.map(d => `
+            <div class="card ${d.status==='amber'?'amber-alert':''}">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+                <div style="display:flex;align-items:center;gap:12px">
+                  <div class="pill-visual" style="background:${d.color}">
+                    <div class="pill-shape" style="background:${d.pillColor}"></div>
+                  </div>
+                  <div>
+                    <div style="font-weight:800">${d.name} <span style="font-weight:500;font-size:0.8rem;color:var(--text-muted)">(${d.salt})</span></div>
+                    <div style="font-size:0.8rem;color:var(--text-secondary)">${d.slot} · ${d.time}</div>
+                    <div style="font-size:0.75rem;color:var(--brand);font-weight:700;margin-top:2px">Stock Runway: ${d.daysLeft} days remaining</div>
+                  </div>
+                </div>
+                ${d.status === 'taken' ? `<span class="badge badge-green">✓ Taken</span>` :
+                  d.status === 'amber' ? `<button class="btn btn-amber btn-sm" onclick="document.getElementById('citationModal').classList.add('open')">Verify Rx</button>` :
+                  `<div class="btn-row">
+                    <button class="btn btn-success btn-sm" onclick="markDose(${d.id},'taken')">✓ ${t.taken}</button>
+                    <button class="btn btn-soft btn-sm" onclick="markDose(${d.id},'snoozed')">${t.snooze}</button>
+                  </div>`}
+              </div>
+            </div>
+          `).join('')}
+        ` : ''}
+
+        ${STATE.medSubTab === 'shop' ? `
+          <!-- Key Pharmacy Toggles Right Where Needed (FR-RXPHARM-01/02) -->
+          <div class="card">
+            <div class="section-title">
+              <span>Smart Pharmacy Filters</span>
+              <span class="badge badge-teal">Price Locked: <span id="quoteCountdown">${mins}:${secs}</span></span>
+            </div>
+            <div class="toggle-row">
+              <div class="toggle-info">
+                <h4>Nearby Live Stock Only</h4>
+                <p>Show MedPlus, Apollo, Tata 1mg &amp; local chemists with unexpired stock.</p>
+              </div>
+              <label class="switch"><input type="checkbox" ${STATE.toggles.nearbyStockOnly?'checked':''} onchange="toggleSetting('nearbyStockOnly')"><span class="slider"></span></label>
+            </div>
+            <div class="toggle-row">
+              <div class="toggle-info">
+                <h4>Jan Aushadhi Generic Comparator</h4>
+                <p>Compare verified salt prices side-by-side (never auto-substitutes).</p>
+              </div>
+              <label class="switch"><input type="checkbox" ${STATE.toggles.janAushadhiCompare?'checked':''} onchange="toggleSetting('janAushadhiCompare')"><span class="slider"></span></label>
+            </div>
+            <div class="toggle-row">
+              <div class="toggle-info">
+                <h4>24/7 Rare ICU Stock Outlets</h4>
+                <p>Filter to verified hospital-adjacent 24/7 critical-care pharmacies.</p>
+              </div>
+              <label class="switch"><input type="checkbox" ${STATE.toggles.icuRareStock247?'checked':''} onchange="toggleSetting('icuRareStock247')"><span class="slider"></span></label>
+            </div>
+          </div>
+
+          <!-- Cart Lines -->
+          <div class="card">
+            <div class="section-title"><span>Prescription Basket</span><span class="section-sub">Signed Rx #RX-2026-884</span></div>
+            ${STATE.cart.map(item => `
+              <div class="dose-item" style="flex-direction:column;align-items:stretch;gap:8px">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+                  <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:800">
+                    <input type="checkbox" style="width:20px;height:20px" ${item.selected?'checked':''} onchange="toggleCartItem('${item.id}')"/>
+                    <span>${item.name}</span>
+                  </label>
+                  <div style="display:flex;align-items:center;gap:6px">
+                    <button class="btn btn-soft btn-sm" style="min-height:34px;padding:4px 10px" onclick="adjustCartQty('${item.id}',-1)">−</button>
+                    <strong>${item.qty}</strong>
+                    <button class="btn btn-soft btn-sm" style="min-height:34px;padding:4px 10px" onclick="adjustCartQty('${item.id}',1)">+</button>
+                  </div>
+                </div>
+                <div style="display:flex;justify-content:space-between;font-size:0.82rem;color:var(--text-secondary)">
+                  <span>Salt: ${item.salt} · ${item.looseAllowed?'Loose tablets allowed':'Whole pack only'}</span>
+                  <strong>₹${item.brandPrice * item.qty}</strong>
+                </div>
+                ${STATE.toggles.janAushadhiCompare ? `
+                  <div style="background:var(--success-soft);color:var(--success);padding:6px 10px;border-radius:10px;font-size:0.78rem;font-weight:700;display:flex;justify-content:space-between">
+                    <span>Jan Aushadhi Equivalent (${item.salt})</span>
+                    <span>₹${item.janPrice * item.qty} (Save ₹${(item.brandPrice - item.janPrice)*item.qty})</span>
+                  </div>
+                ` : ''}
+              </div>
+            `).join('')}
+
+            <div style="display:flex;justify-content:space-between;align-items:center;padding-top:6px;font-weight:800">
+              <span>${STATE.toggles.nearbyStockOnly ? 'MedPlus MVP Colony (1.2 km · Live)' : 'All Pharmacies'}</span>
+              <span style="font-size:1.1rem;color:var(--brand)">₹${totalBrand} <small style="font-weight:500;color:var(--text-muted)">(incl. GST)</small></span>
+            </div>
+
+            <div class="btn-row">
+              <button class="btn btn-primary" style="flex:1" ${STATE.toggles.offlinePreview?'disabled':''} onclick="announce('UPI Payment intent opened for ₹${totalBrand} with 10-minute locked quote. Pharmacist review queued.')">
+                Pay ₹${totalBrand} via UPI (GPay / PhonePe)
+              </button>
+            </div>
+            ${STATE.toggles.offlinePreview ? `<div style="font-size:0.78rem;color:var(--danger);font-weight:700">Checkout disabled while offline (NFR-04 safety rule).</div>` : ''}
+          </div>
+        ` : ''}
+
+        ${STATE.medSubTab === 'scan' ? `
+          <div class="card" style="text-align:center;padding:24px 16px">
+            <div style="font-size:2.4rem">📸</div>
+            <h3>Snap a Photo of Any Prescription</h3>
+            <p style="font-size:0.86rem;color:var(--text-secondary)">MedGemma 2 reads handwritten or printed prescriptions, maps exact NFI-2026 salts, and flags anything unclear (&lt;0.85 confidence) for your confirmation.</p>
+            <button class="btn btn-primary btn-block" onclick="document.getElementById('citationModal').classList.add('open')">Demo: Inspect Flagged Prescription Box</button>
+          </div>
+        ` : ''}
+      `;
+    }
+
+    function renderCareView() {
+      return `
+        <div class="seg-tabs">
+          <button class="seg-tab ${STATE.careSubTab==='doctors'?'active':''}" onclick="STATE.careSubTab='doctors';render()">🩺 Doctors</button>
+          <button class="seg-tab ${STATE.careSubTab==='labs'?'active':''}" onclick="STATE.careSubTab='labs';render()">🧪 Labs &amp; Scans</button>
+          <button class="seg-tab ${STATE.careSubTab==='homecare'?'active':''}" onclick="STATE.careSubTab='homecare';render()">🏠 Nurse / Attendant</button>
+        </div>
+
+        ${STATE.careSubTab === 'doctors' ? `
+          <div class="card">
+            <span class="badge badge-purple">Loop 6 · AI Voice Clinic Booking</span>
+            <h3 style="font-size:1rem">Need a clinic that isn't online?</h3>
+            <p style="font-size:0.83rem;color:var(--text-secondary)">Our AI assistant calls reception in Telugu, Hindi, Tamil or English, negotiates your approved window (e.g., 3:00 PM or 3:30 PM), and pins a spoken audio confirmation card.</p>
+            <button class="btn btn-primary btn-block" onclick="announce('AI Voice Concierge ready. It will disclose automation, negotiate 3:00 PM to 3:30 PM, and read back your confirmed booking.')">📞 Ask AI to Call Clinic Reception</button>
+          </div>
+
+          <div class="card">
+            <div class="section-title"><span>Verified Doctors Nearby</span><span class="badge badge-green">Zero Double-Book</span></div>
+            <div class="dose-item" style="flex-direction:column;align-items:stretch">
+              <div style="display:flex;justify-content:space-between">
+                <div>
+                  <div style="font-weight:800">Dr. K. Srinivas · Cardiologist</div>
+                  <div style="font-size:0.78rem;color:var(--text-secondary)">NMC Verified · Telugu, English · Apollo Health City</div>
+                </div>
+                <strong style="color:var(--brand)">₹700</strong>
+              </div>
+              <div class="btn-row" style="margin-top:8px">
+                <button class="btn btn-primary btn-sm" style="flex:1" onclick="announce('Booked Video Consult with Dr. Srinivas today at 4:30 PM. Includes 7-day follow-up.')">Video · 4:30 PM</button>
+                <button class="btn btn-soft btn-sm" style="flex:1" onclick="announce('Booked Clinic Visit with Dr. Srinivas tomorrow at 10:00 AM.')">Clinic · 10:00 AM</button>
+              </div>
+            </div>
+          </div>
+        ` : ''}
+
+        ${STATE.careSubTab === 'labs' ? `
+          <div class="card">
+            <span class="badge badge-teal">Loop 3 · All-in-One Bundle Matcher</span>
+            <h3>3 Ordered Tests · Matched in 1 Smart Trip</h3>
+            <p style="font-size:0.82rem;color:var(--text-secondary)">HbA1c + Lipid Profile (Home Blood Pickup) + 3T MRI Brain (Working Asset Verified)</p>
+            <div class="dose-item" style="flex-direction:column;align-items:stretch">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <strong>Vijaya Diagnostics (NABL Accredited · 2.4 km)</strong>
+                <span class="badge badge-green">3/3 Tests</span>
+              </div>
+              <div style="font-size:0.8rem;color:var(--text-secondary)">Home blood pickup at 7:30 AM · 3T MRI slot 11:00 AM · Fasting prep card auto-sent</div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
+                <strong style="color:var(--brand)">Total Quote: ₹4,650 (incl. GST)</strong>
+                <button class="btn btn-primary btn-sm" onclick="announce('Booked all 3 tests at Vijaya Diagnostics. Fasting preparation card sent to family.')">Book 1-Trip Bundle</button>
+              </div>
+            </div>
+          </div>
+        ` : ''}
+
+        ${STATE.careSubTab === 'homecare' ? `
+          <div class="card">
+            <span class="badge badge-blue">Loop 5 · Credentialed Home &amp; Bedside Care</span>
+            <h3>Home Nursing (RN) &amp; Bedside Attendants</h3>
+            <p style="font-size:0.82rem;color:var(--text-secondary)">Transparent day/night hourly split · OTP check-in/out · Regulated IV/injections restricted strictly to verified RNs.</p>
+            <div class="dose-item" style="flex-direction:column;align-items:stretch">
+              <div style="font-weight:800">Registered Nurse (Home IV / Injection)</div>
+              <div style="font-size:0.8rem;color:var(--text-secondary)">State Nursing Council Verified · Signed Rx checked · 15-min post-IV safety observation timer</div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
+                <strong>₹650 / visit</strong>
+                <button class="btn btn-primary btn-sm" onclick="announce('Booked verified RN home visit with OTP check-in and 15-minute observation timer.')">Book RN Visit</button>
+              </div>
+            </div>
+            <div class="dose-item" style="flex-direction:column;align-items:stretch">
+              <div style="font-weight:800">Geriatric Mobility / Bedside Attendant (12h Night)</div>
+              <div style="font-size:0.8rem;color:var(--text-secondary)">20:00–08:00 · 2h Day Rate + 10h Night Rate · 1-Hour Companion Pass available</div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
+                <strong>₹1,480 / shift</strong>
+                <button class="btn btn-soft btn-sm" onclick="announce('Booked 12-hour bedside attendant shift with transparent day and night split pricing.')">Book Shift</button>
+              </div>
+            </div>
+          </div>
+        ` : ''}
+      `;
+    }
+
+    function renderEmergencyView(isPublicNoLogin) {
+      const m = MEMBERS[STATE.memberId];
+      return `
+        ${isPublicNoLogin ? `
+          <div class="card danger-card" style="padding:12px">
+            <div style="font-weight:800;color:var(--danger-dark)">Public Roadside SOS · Zero Login Required (AC-05)</div>
+            <div style="font-size:0.8rem;color:#7F1D1D">Works for a stranger on the road. No account, no ABHA ID, no bed required to start rescue.</div>
+          </div>
+        ` : ''}
+
+        <div class="seg-tabs">
+          <button class="seg-tab ${STATE.sosSubTab==='rescue'?'active':''}" onclick="STATE.sosSubTab='rescue';render()">🚑 60s Rescue (Loop 4B)</button>
+          <button class="seg-tab ${STATE.sosSubTab==='blood'?'active':''}" onclick="STATE.sosSubTab='blood';render()">🩸 Blood SOS</button>
+          <button class="seg-tab ${STATE.sosSubTab==='card'?'active':''}" onclick="STATE.sosSubTab='card';render()">🪪 Lock Card</button>
+        </div>
+
+        ${STATE.sosSubTab === 'rescue' ? `
+          ${!STATE.sosActive ? `
+            <div class="card danger-card">
+              <div class="section-title">
+                <span style="color:var(--danger-dark)">P-SOS-01 · Tap What Happened</span>
+                <span class="badge badge-red">GPS ±8m · MVP Colony</span>
+              </div>
+              <div class="btn-row">
+                ${['Chest Pain', 'Head Trauma', 'Possible Stroke', 'Accident / Bleeding', 'Breathing Trouble', 'Obstetric'].map(p =>
+                  `<button class="btn btn-sm ${STATE.sosProblem===p?'btn-danger':'btn-soft'}" style="border-radius:999px" onclick="STATE.sosProblem='${p}';render()">${p}</button>`
+                ).join('')}
+              </div>
+              <button class="btn btn-danger btn-block" style="font-size:1.05rem;min-height:58px" onclick="triggerEmergencySOS()">
+                🚨 START 60-SEC RESCUE (AMBULANCE + SPECIALIST)
+              </button>
+              <div style="font-size:0.78rem;color:#7F1D1D;text-align:center">
+                Zero ads or sponsorship in emergency ranking (INV-01). Ambulance never waits for doctor consent.
+              </div>
+            </div>
+
+            <!-- Equivalent Accessible Ranked Specialist List (P-SOS-02: No map-only actions) -->
+            <div class="card">
+              <div class="section-title"><span>Verified On-Duty Specialists Nearby</span><span class="badge badge-green">Live Heartbeat</span></div>
+              <div class="dose-item">
+                <div>
+                  <div style="font-weight:800">Dr. Ananya Rao · Emergency Cardiology</div>
+                  <div style="font-size:0.78rem;color:var(--text-secondary)">NMC Verified · SevenHills Hospital · 2.1 km (6 min)</div>
+                </div>
+                <button class="btn btn-danger btn-sm" onclick="triggerEmergencySOS()">SOS</button>
+              </div>
+              <div class="dose-item">
+                <div>
+                  <div style="font-weight:800">Dr. Vivek Menon · Trauma &amp; ER</div>
+                  <div style="font-size:0.78rem;color:var(--text-secondary)">NMC Verified · KIMS Icon · 3.4 km (9 min)</div>
+                </div>
+                <button class="btn btn-soft btn-sm" onclick="triggerEmergencySOS()">SOS</button>
+              </div>
+            </div>
+          ` : `
+            <!-- ACTIVE DUAL-CLOCK RESCUE (P-SOS-03) -->
+            <div class="card danger-card">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <span class="badge badge-red">CASE #SOS-4B-902 · LIVE</span>
+                <button class="btn btn-soft btn-sm" style="min-height:34px" onclick="stopEmergencySOS()">Reset Demo</button>
+              </div>
+              <div class="clock-grid">
+                <div class="clock-box">
+                  <div style="font-size:0.74rem;font-weight:700;color:var(--text-secondary)">TRACK A · AMBULANCE</div>
+                  <div class="clock-num">${STATE.sosSeconds}s</div>
+                  <div style="font-size:0.78rem;font-weight:700;color:var(--success)">${STATE.sosAmbulanceState}</div>
+                  <div style="font-size:0.72rem;color:var(--text-muted)">1 Merged Dispatch · ICU Bed Held</div>
+                </div>
+                <div class="clock-box">
+                  <div style="font-size:0.74rem;font-weight:700;color:var(--text-secondary)">TRACK B · SPECIALIST</div>
+                  <div class="clock-num">${STATE.sosSeconds}s</div>
+                  <div style="font-size:0.78rem;font-weight:700;color:var(--brand)">${STATE.sosDoctorStatus}</div>
+                  <div style="font-size:0.72rem;color:var(--text-muted)">15s Ring → 20s Cascade → 60s Lead</div>
+                </div>
+              </div>
+
+              <!-- Media Mode Fallback -->
+              <div class="btn-row">
+                <button class="btn btn-sm ${STATE.sosMediaMode==='VIDEO'?'btn-primary':'btn-soft'}" style="flex:1" onclick="STATE.sosMediaMode='VIDEO';render()">📹 Live Video</button>
+                <button class="btn btn-sm ${STATE.sosMediaMode==='AUDIO'?'btn-primary':'btn-soft'}" style="flex:1" onclick="STATE.sosMediaMode='AUDIO';render()">🎙️ Audio Only</button>
+                <button class="btn btn-sm ${STATE.sosMediaMode==='MASKED'?'btn-primary':'btn-soft'}" style="flex:1" onclick="STATE.sosMediaMode='MASKED';render()">📞 Masked Call</button>
+              </div>
+
+              <!-- Instant 1-Tap Access Revoke (INV-08 / FR-DOC-SOS-04) -->
+              <div class="toggle-row" style="background:#FFF;padding:10px 12px;border-radius:12px;border:1px solid var(--border)">
+                <div class="toggle-info">
+                  <h4>Share Health Twin with Lead Doctor</h4>
+                  <p>${STATE.toggles.doctorTwinGrant ? 'Active (60-min expiry) · Tap off to revoke instantly' : 'REVOKED · Doctor screen cleared; ambulance continues!'}</p>
+                </div>
+                <label class="switch"><input type="checkbox" ${STATE.toggles.doctorTwinGrant?'checked':''} onchange="toggleSetting('doctorTwinGrant', STATE.toggles.doctorTwinGrant ? 'Twin access granted for 60 minutes.' : 'Doctor Twin access revoked immediately. Ambulance continues.')"><span class="slider"></span></label>
+              </div>
+            </div>
+          `}
+        ` : ''}
+
+        ${STATE.sosSubTab === 'blood' ? `
+          <div class="card">
+            <span class="badge badge-red">Verified Blood / SDP Lifeline · Zero Spam</span>
+            <div class="rings-wrap">
+              <div class="ring-circle">Ring ${STATE.bloodRingKm} km</div>
+              <div>
+                <div style="font-weight:800">O+ Whole Blood · 2 Units Needed</div>
+                <div style="font-size:0.8rem;color:var(--text-secondary)">Verified by Rotary Blood Bank Desk · Masked call bridge active · Auto-closes on reserve.</div>
+              </div>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-soft btn-sm" onclick="STATE.bloodRingKm = STATE.bloodRingKm===5?10:STATE.bloodRingKm===10?15:5;render()">Expand Ring (5/10/15 km)</button>
+              <button class="btn btn-success btn-sm" onclick="announce('2 units reserved at Rotary Blood Bank. All donor alerts and masked bridges closed automatically.')">Confirm Reserved (Auto-Close)</button>
+            </div>
+          </div>
+        ` : ''}
+
+        ${STATE.sosSubTab === 'card' ? `
+          <div class="card">
+            <div class="section-title">
+              <span>Lock-Screen Emergency Card</span>
+              <label class="switch"><input type="checkbox" ${STATE.toggles.lockScreenCard?'checked':''} onchange="toggleSetting('lockScreenCard')"><span class="slider"></span></label>
+            </div>
+            ${STATE.toggles.lockScreenCard ? `
+              <div class="kv-list" style="background:var(--bg-subtle);padding:14px;border-radius:14px">
+                <div class="kv-row"><span class="kv-label">Blood Group</span><span class="kv-val" style="color:var(--danger)">${m.blood}</span></div>
+                <div class="kv-row"><span class="kv-label">Severe Allergies</span><span class="kv-val">${m.allergies}</span></div>
+                <div class="kv-row"><span class="kv-label">High-Alert Meds</span><span class="kv-val">${m.alerts}</span></div>
+                <div class="kv-row"><span class="kv-label">ICE Contact</span><span class="kv-val">Masked Call · Son (Dinesh)</span></div>
+                <div class="kv-row"><span class="kv-label">Privacy Rule</span><span class="kv-val">Zero ABHA / Full Record Exposure</span></div>
+              </div>
+            ` : `<p style="font-size:0.85rem;color:var(--text-secondary)">Public lock-screen card is turned OFF. Turn on to allow paramedics to view blood group &amp; allergies.</p>`}
+          </div>
+        ` : ''}
+      `;
+    }
+
+    function renderAllTogglesView() {
+      return `
+        <div class="section-title">
+          <span>All Controls, Voice &amp; Privacy Toggles</span>
+          <span class="badge badge-teal">100% BRD Parity</span>
+        </div>
+
+        <!-- 1. Voice, Language & Accessibility -->
+        <div class="card">
+          <div class="section-title"><span>1. Voice, Language &amp; Easy Access (NFR-05)</span></div>
+          <div class="toggle-row">
+            <div class="toggle-info">
+              <h4>Simple / Elder-First Voice Mode</h4>
+              <p>Giant icon buttons, 19pt+ text, minimal choices for uneducated or senior users.</p>
+            </div>
+            <label class="switch"><input type="checkbox" ${STATE.simpleMode?'checked':''} onchange="toggleSimpleMode()"><span class="slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div class="toggle-info">
+              <h4>Voice Guidance &amp; Spoken Readback</h4>
+              <p>Speaks confirmations &amp; pillbox instructions aloud in your selected native language.</p>
+            </div>
+            <label class="switch"><input type="checkbox" ${STATE.toggles.voiceAutoRead?'checked':''} onchange="toggleSetting('voiceAutoRead')"><span class="slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div class="toggle-info">
+              <h4>High Contrast Mode (WCAG 2.2 AAA)</h4>
+              <p>Maximum text contrast and bold borders for low-vision clarity.</p>
+            </div>
+            <label class="switch"><input type="checkbox" ${STATE.highContrast?'checked':''} onchange="toggleContrast()"><span class="slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div class="toggle-info">
+              <h4>AI Clinic Call Recording Opt-In (FR-AI-VOICE-02)</h4>
+              <p>Separate from automation disclosure. Off = unrecorded call or human concierge.</p>
+            </div>
+            <label class="switch"><input type="checkbox" ${STATE.toggles.callRecordingConsent?'checked':''} onchange="toggleSetting('callRecordingConsent')"><span class="slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div class="toggle-info">
+              <h4>Offline Mode Preview (NFR-04)</h4>
+              <p>Tests cached pillbox &amp; emergency card while safely blocking stale live stock/payments.</p>
+            </div>
+            <label class="switch"><input type="checkbox" ${STATE.toggles.offlinePreview?'checked':''} onchange="toggleSetting('offlinePreview')"><span class="slider"></span></label>
+          </div>
+        </div>
+
+        <!-- 2. Pharmacy & Refill Toggles -->
+        <div class="card">
+          <div class="section-title"><span>2. Medicines &amp; Refill Controls</span></div>
+          <div class="toggle-row">
+            <div class="toggle-info">
+              <h4>Nearby Live Stock Only (FR-RXPHARM-02)</h4>
+              <p>Show stores with unexpired, available-to-promise quantities.</p>
+            </div>
+            <label class="switch"><input type="checkbox" ${STATE.toggles.nearbyStockOnly?'checked':''} onchange="toggleSetting('nearbyStockOnly')"><span class="slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div class="toggle-info">
+              <h4>Jan Aushadhi Generic Comparator (FR-RXPHARM-01)</h4>
+              <p>Compare cheaper government generic salts without auto-substitution.</p>
+            </div>
+            <label class="switch"><input type="checkbox" ${STATE.toggles.janAushadhiCompare?'checked':''} onchange="toggleSetting('janAushadhiCompare')"><span class="slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div class="toggle-info">
+              <h4>24/7 Rare ICU Stock Filter (Loop 1/4)</h4>
+              <p>Highlight verified 24/7 hospital-adjacent critical-care pharmacies.</p>
+            </div>
+            <label class="switch"><input type="checkbox" ${STATE.toggles.icuRareStock247?'checked':''} onchange="toggleSetting('icuRareStock247')"><span class="slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div class="toggle-info">
+              <h4>5-Day &amp; 2-Day Refill Nudges (FR-REFILL-02)</h4>
+              <p>Deduplicated alerts to patient and authorized caregiver before medicines run out.</p>
+            </div>
+            <label class="switch"><input type="checkbox" ${STATE.toggles.refillNudges52?'checked':''} onchange="toggleSetting('refillNudges52')"><span class="slider"></span></label>
+          </div>
+        </div>
+
+        <!-- 3. Privacy, Consent & Family Delegation Toggles -->
+        <div class="card">
+          <div class="section-title"><span>3. Privacy, Consent &amp; Family Grants</span></div>
+          <div class="toggle-row">
+            <div class="toggle-info">
+              <h4>Lock-Screen Public Emergency Card (FR-AUTH-03)</h4>
+              <p>Minimal blood group, allergies &amp; ICE only. Zero full records exposed.</p>
+            </div>
+            <label class="switch"><input type="checkbox" ${STATE.toggles.lockScreenCard?'checked':''} onchange="toggleSetting('lockScreenCard')"><span class="slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div class="toggle-info">
+              <h4>Live Doctor Twin Access (INV-08 Instant Revoke)</h4>
+              <p>Revokes clinician Twin &amp; DICOM WADO-RS access immediately.</p>
+            </div>
+            <label class="switch"><input type="checkbox" ${STATE.toggles.doctorTwinGrant?'checked':''} onchange="toggleSetting('doctorTwinGrant')"><span class="slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div class="toggle-info">
+              <h4>1-Hour Companion Pass (Loop 5 / FR-AUTH-02)</h4>
+              <p>Temporary visit logistics access only — auto-expires in 60 minutes.</p>
+            </div>
+            <label class="switch"><input type="checkbox" ${STATE.toggles.companionPass1Hr?'checked':''} onchange="toggleSetting('companionPass1Hr')"><span class="slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div class="toggle-info">
+              <h4>Caregiver Scope: Allow Payments (FR-AUTH-02)</h4>
+              <p>Separate from View, Reminders, and Booking permissions.</p>
+            </div>
+            <label class="switch"><input type="checkbox" ${STATE.toggles.scopePay?'checked':''} onchange="toggleSetting('scopePay')"><span class="slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div class="toggle-info">
+              <h4>DPDP §14 Nominee Active (PATCH-05)</h4>
+              <p>Dormant legal nominee for incapacity/death; requires two-person governance review.</p>
+            </div>
+            <label class="switch"><input type="checkbox" ${STATE.toggles.dpdpNomineeActive?'checked':''} onchange="toggleSetting('dpdpNomineeActive')"><span class="slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div class="toggle-info">
+              <h4>District Preventive Health Aggregate (FR-TWIN-05)</h4>
+              <p>Optional anonymous public health alerts (min 20-member privacy threshold).</p>
+            </div>
+            <label class="switch"><input type="checkbox" ${STATE.toggles.districtHealthOptIn?'checked':''} onchange="toggleSetting('districtHealthOptIn')"><span class="slider"></span></label>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 8. B2B WORKSPACES (Clinician, Hospital/Pharmacy/NHCX, Privacy Vault)
+    // =========================================================================
+    function renderClinicianWorkspace() {
+      return `
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+            <div>
+              <span class="badge badge-teal">Clinician B2B · Zero-Install 60s Specialty Brief</span>
+              <h3 style="margin-top:4px">Patient: Ramesh (72M) · Cardiology Intake</h3>
+            </div>
+            <span class="badge ${STATE.toggles.doctorTwinGrant?'badge-green':'badge-red'}">
+              ${STATE.toggles.doctorTwinGrant ? 'Grant ACTIVE · 54m left' : 'GRANT REVOKED (INV-08)'}
+            </span>
+          </div>
+
+          ${STATE.toggles.doctorTwinGrant ? `
+            <div class="kv-list">
+              <div class="kv-row"><span class="kv-label">Active Meds (NFI-2026)</span><span class="kv-val">Telmisartan 40mg, Metformin 500mg, Aspirin 75mg</span></div>
+              <div class="kv-row"><span class="kv-label">Recent DICOM CT (WADO-RS)</span><span class="kv-val"><button class="btn btn-soft btn-sm" style="min-height:30px" onclick="announce('Opened presigned WADO-RS CT study viewer. Revokes instantly on grant withdrawal.')">View Study #CT-882</button></span></div>
+              <div class="kv-row"><span class="kv-label">Citation Proof (AC-06)</span><span class="kv-val"><button class="btn btn-soft btn-sm" style="min-height:30px" onclick="document.getElementById('citationModal').classList.add('open')">Open Source Box</button></span></div>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-primary" style="flex:1" onclick="announce('Signed structured e-Rx with ML-DSA-65 signature. Routed to Family Twin and Pharmacy Cart.')">Sign Direct e-Rx (ML-DSA-65)</button>
+              <button class="btn btn-danger" style="flex:1" onclick="announce('Signed clinical annotation: Upgraded active dispatch from BLS to ICU Ventilator Ambulance.')">Upgrade Ambulance → ICU</button>
+            </div>
+          ` : `
+            <div class="card danger-card">
+              <strong>Protected Twin &amp; DICOM Views Cleared</strong>
+              <p style="font-size:0.82rem">Patient revoked live grant. Per INV-08, protected records are hidden immediately while voice/transport coordination remains active.</p>
+              <button class="btn btn-soft btn-sm" onclick="toggleSetting('doctorTwinGrant')">Simulate Patient Re-Grant</button>
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function renderProviderWorkspace() {
+      return `
+        <div class="seg-tabs">
+          <button class="seg-tab ${STATE.providerSubTab==='hospital'?'active':''}" onclick="STATE.providerSubTab='hospital';render()">🏥 Hospital &amp; NHCX</button>
+          <button class="seg-tab ${STATE.providerSubTab==='pharmacy'?'active':''}" onclick="STATE.providerSubTab='pharmacy';render()">💊 Pharmacy Control</button>
+        </div>
+
+        ${STATE.providerSubTab === 'hospital' ? `
+          <div class="card">
+            <div class="section-title">
+              <span>Live ICU Bed Board &amp; ADT Sync (Loop 1)</span>
+              <span class="badge badge-green">Propagation &lt;2s</span>
+            </div>
+            <div class="toggle-row">
+              <div class="toggle-info">
+                <h4>ICU Ventilator Bed #ICU-04 Available</h4>
+                <p>Reconciles atomically against HMS ADT &amp; active 10-min emergency holds.</p>
+              </div>
+              <label class="switch"><input type="checkbox" ${STATE.toggles.hospIcuBedOpen?'checked':''} onchange="toggleSetting('hospIcuBedOpen')"><span class="slider"></span></label>
+            </div>
+          </div>
+
+          <div class="card">
+            <span class="badge badge-blue">PATCH-02 · NHCX Cashless Pre-Check &amp; Bill Audit</span>
+            <h3>Pre-Admission Cashless Eligibility</h3>
+            <p style="font-size:0.82rem;color:var(--text-secondary)">Verifies policy active status, room-rent cap &amp; co-pay before deposit shock.</p>
+            ${STATE.nhcxEligibility === 'IDLE' ? `
+              <button class="btn btn-primary btn-block" onclick="triggerNHCXCheck()">Run NHCX CoverageEligibilityRequest</button>
+            ` : STATE.nhcxEligibility === 'PENDING_202' ? `
+              <div class="badge badge-amber">HTTP 202 Queued · Awaiting Async Payer Callback...</div>
+            ` : `
+              <div class="card success-card" style="padding:12px">
+                <strong>✓ Policy Active (Star Health · NHCX Verified)</strong>
+                <div style="font-size:0.8rem">Balance: ₹5,00,000 · Room Cap: ₹6,000/day · Co-pay: 10% · Pre-auth distinct from final settlement.</div>
+              </div>
+            `}
+            <div class="card amber-alert" style="padding:12px">
+              <strong>Deterministic Bill-vs-Rx Audit (FR-NHCX-TPA-01)</strong>
+              <div style="font-size:0.8rem">Flagged: 1 duplicate IV cannula line (₹450) vs signed clinician order. Routed for reviewer resolution.</div>
+            </div>
+          </div>
+        ` : `
+          <div class="card">
+            <span class="badge badge-teal">Pharmacy Self-Service Control Plane (W9)</span>
+            <h3>Live Inventory, MRP Ceiling &amp; GST</h3>
+            <div class="toggle-row">
+              <div class="toggle-info">
+                <h4>24/7 Rare ICU Stock Published</h4>
+                <p>Expired/recalled batches and above-MRP prices are automatically blocked.</p>
+              </div>
+              <label class="switch"><input type="checkbox" ${STATE.toggles.pharmIcuLive?'checked':''} onchange="toggleSetting('pharmIcuLive')"><span class="slider"></span></label>
+            </div>
+            <div class="kv-list">
+              <div class="kv-row"><span class="kv-label">Telma 40mg (Batch #T882)</span><span class="kv-val">On-hand: 42 · Reserved: 4 · Exp 09/2028</span></div>
+              <div class="kv-row"><span class="kv-label">MRP / GST Rule</span><span class="kv-val">₹235 ≤ Cap · 12% GST Validated</span></div>
+            </div>
+            <button class="btn btn-primary btn-block" onclick="announce('Published validated pharmacy stock revision. Visible to nearby patients in under 2 seconds.')">Publish Live Revision (&lt;2s)</button>
+          </div>
+        `}
+      `;
+    }
+
+    function renderPrivacyVault() {
+      return `
+        <div class="card">
+          <span class="badge badge-purple">PATCH-03/04/05 · Quantum-Safe Privacy &amp; Global Export</span>
+          <h3>Your Family Health Vault</h3>
+          <div class="kv-list">
+            <div class="kv-row"><span class="kv-label">Data-at-Rest &amp; Transit</span><span class="kv-val">AES-256-GCM + TLS 1.3 ML-KEM-768</span></div>
+            <div class="kv-row"><span class="kv-label">e-Rx &amp; Archival Signatures</span><span class="kv-val">ML-DSA-65 + SLH-DSA (FIPS 205)</span></div>
+            <div class="kv-row"><span class="kv-label">Minor Protection</span><span class="kv-val">DigiLocker Verified · Zero Profiling</span></div>
+            <div class="kv-row"><span class="kv-label">Breach Clocks &amp; Residency</span><span class="kv-val">6h CERT-In · 72h DPBI · 180d India Logs</span></div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" style="flex:1" onclick="announce('Exported signed US Core / TEFCA FHIR R4 summary for cross-border second opinion.')">Export US TEFCA / FHIR</button>
+            <button class="btn btn-soft" style="flex:1" onclick="announce('Exported EU EHDS ISO 27269 International Patient Summary.')">Export EU EHDS IPS</button>
+          </div>
+        </div>
+      `;
+    }
+
+    // Boot
+    startQuoteClock();
+    render();
+  </script>
+</body>
+</html>
