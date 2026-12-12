@@ -12,6 +12,11 @@ import { registerConsentRoutes } from './modules/consent/routes.js';
 import { registerTwinRoutes } from './modules/twin/routes.js';
 import { registerPillboxRoutes } from './modules/pillbox/routes.js';
 import { registerRefillRoutes } from './modules/refills/routes.js';
+import { registerProviderRoutes } from './modules/provider/routes.js';
+import { registerPharmacyRoutes } from './modules/pharmacy/routes.js';
+import { registerCommerceRoutes } from './modules/commerce/routes.js';
+import { registerDiagnosticsRoutes } from './modules/diagnostics/routes.js';
+import { registerCareRoutes } from './modules/care/routes.js';
 import { emitSafeStructuredLog } from './middleware/logger.js';
 
 export interface BuildServerOptions {
@@ -97,6 +102,11 @@ export async function buildCoreApiServer(options?: BuildServerOptions): Promise<
   registerTwinRoutes(app, services);
   registerPillboxRoutes(app);
   registerRefillRoutes(app);
+  registerProviderRoutes(app, services);
+  registerPharmacyRoutes(app);
+  registerCommerceRoutes(app, services);
+  registerDiagnosticsRoutes(app);
+  registerCareRoutes(app);
 
   return { app, services };
 }
