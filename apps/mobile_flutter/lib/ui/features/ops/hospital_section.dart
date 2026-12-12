@@ -1,0 +1,477 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:uuid/uuid.dart';
+import '../../../data/services/api_client.dart';
+import '../../../domain/models/core_models.dart';
+import '../../../domain/models/emergency_models.dart';
+import '../../../domain/models/pilot_constants.dart';
+import '../../core/state/app_controller.dart';
+import '../../core/theme/aarogya_theme.dart';
+import '../../core/widgets/shared_widgets.dart';
+
+class HospitalSection extends StatefulWidget {
+  const HospitalSection({super.key, required this.controller});
+
+  final AppController controller;
+
+  @override
+  State<HospitalSection> createState() => _HospitalSectionState();
+}
+
+class _HospitalSectionState extends State<HospitalSection> {
+  final Uuid _uuid = const Uuid();
+  late final TextEditingController _dispatchIdCtrl;
+  final TextEditingController _bedIdCtrl = TextEditingController(text: PilotIds.bedIcu1);
+  final TextEditingController _bloodCaseIdCtrl = TextEditingController();
+  final TextEditingController _resolutionReasonCtrl =
+      TextEditingController(text: 'Contracted ICU room tariff applied per payer schedule');
+
+  bool _loading = false;
+  String? _statusMsg;
+  String? _errorText;
+  String _selectedVehicleId = PilotIds.vehicleBls1;
+  String _selectedCrewId = PilotIds.crewOwned1;
+  BloodCaseStatus? _bloodCase;
+  List<Map<String, dynamic>> _auditCases = <Map<String, dynamic>>[];
+
+  @override
+  void initState() {
+    super.initState();
+    _dispatchIdCtrl = TextEditingController(text: widget.controller.activeDispatchId ?? '');
+    if (widget.controller.activeBloodCaseId != null) {
+      _bloodCaseIdCtrl.text = widget.controller.activeBloodCaseId!;
+    }
+    if (widget.controller.session != null) {
+      _loadAuditCases();
+    }
+  }
+
+  @override
+  void dispose() {
+    _dispatchIdCtrl.dispose();
+    _bedIdCtrl.dispose();
+    _bloodCaseIdCtrl.dispose();
+    _resolutionReasonCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _planFleetDispatch() async {
+    final dispatchId = _dispatchIdCtrl.text.trim();
+    if (dispatchId.isEmpty) {
+      setState(() => _errorText = 'Enter a Dispatch ID (trigger Request Ambulance in SOS first).');
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _errorText = null;
+    });
+    try {
+      final res = await widget.controller.apiClient.requestJson(
+        ApiTarget.emergency,
+        '/v2/hospital/dispatch/$dispatchId/plan',
+        method: 'POST',
+        token: widget.controller.session?.accessToken,
+        body: <String, dynamic>{
+          'plan_version': 1,
+          'annotation_revision': 0,
+          'vehicle_id': _selectedVehicleId,
+          'crew_id': _selectedCrewId,
+          'receiving_site_id': PilotIds.facHospital1,
+          'unit_code': 'ER-01',
+          'fence_epoch': 0,
+        },
+      );
+      setState(() => _statusMsg = 'Fleet Plan committed: ${res["plan_id"]} (State: ${res["state"]}).');
+    } on Object catch (e) {
+      setState(() => _errorText = e.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _holdAtomicBed() async {
+    setState(() {
+      _loading = true;
+      _errorText = null;
+    });
+    try {
+      final res = await widget.controller.apiClient.requestJson(
+        ApiTarget.emergency,
+        '/v2/beds/${_bedIdCtrl.text.trim()}/holds',
+        method: 'POST',
+        token: widget.controller.session?.accessToken,
+        body: <String, dynamic>{
+          'facility_id': PilotIds.facHospital1,
+          'expected_version': 1,
+          if (widget.controller.activeSosCaseId != null) 'sos_case_id': widget.controller.activeSosCaseId,
+          'patient_member_id': widget.controller.activeMemberId,
+        },
+      );
+      setState(() => _statusMsg = 'Bed Hold ${res["status"]}: ${res["hold_id"]} (expires ${res["expires_at"]}).');
+    } on Object catch (e) {
+      setState(() => _errorText = e.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _createAndVerifyBloodCase() async {
+    setState(() {
+      _loading = true;
+      _errorText = null;
+    });
+    try {
+      final created = await widget.controller.apiClient.requestJson(
+        ApiTarget.emergency,
+        '/v2/blood/cases',
+        method: 'POST',
+        token: widget.controller.session?.accessToken,
+        body: <String, dynamic>{
+          'facility_id': PilotIds.facHospital1,
+          'component_type': 'PRBC',
+          'blood_group': 'O+',
+          'units_needed': 2,
+          'urgency_mode': 'CRITICAL',
+        },
+      );
+      final id = created['blood_case_id']?.toString() ?? '';
+      _bloodCaseIdCtrl.text = id;
+      widget.controller.activeBloodCaseId = id;
+
+      await widget.controller.apiClient.requestJson(
+        ApiTarget.emergency,
+        '/v2/blood/cases/$id/verify',
+        method: 'POST',
+        token: widget.controller.session?.accessToken,
+      );
+      final fetched = await widget.controller.apiClient.requestJson(
+        ApiTarget.emergency,
+        '/v2/blood/cases/$id',
+        token: widget.controller.session?.accessToken,
+      );
+      setState(() {
+        _bloodCase = BloodCaseStatus.fromJson(fetched);
+        _statusMsg = 'Blood SOS Case verified ($id) -> Ring ${_bloodCase!.currentRingKm}km active.';
+      });
+    } on Object catch (e) {
+      setState(() => _errorText = e.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _closeBloodCase() async {
+    final id = _bloodCaseIdCtrl.text.trim();
+    if (id.isEmpty) return;
+    setState(() {
+      _loading = true;
+      _errorText = null;
+    });
+    try {
+      await widget.controller.apiClient.requestJson(
+        ApiTarget.emergency,
+        '/v2/blood/cases/$id/close',
+        method: 'POST',
+        token: widget.controller.session?.accessToken,
+      );
+      final fetched = await widget.controller.apiClient.requestJson(
+        ApiTarget.emergency,
+        '/v2/blood/cases/$id',
+        token: widget.controller.session?.accessToken,
+      );
+      setState(() {
+        _bloodCase = BloodCaseStatus.fromJson(fetched);
+        _statusMsg = 'Blood SOS CLOSED (<3s fan-out retraction & masked bridges terminated).';
+      });
+    } on Object catch (e) {
+      setState(() => _errorText = e.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _loadAuditCases() async {
+    final token = widget.controller.session?.accessToken;
+    if (token == null || token.isEmpty) return;
+    try {
+      final res = await widget.controller.apiClient.requestJson(
+        ApiTarget.core,
+        '/v2/audit/cases',
+        token: token,
+      );
+      if (mounted) setState(() => _auditCases = asJsonMapList(res['cases']));
+    } catch (_) {
+      // Ignore if current role lacks audit scope
+    }
+  }
+
+  Future<void> _createAndResolveAudit() async {
+    final token = widget.controller.session?.accessToken;
+    if (token == null || token.isEmpty) return;
+    setState(() {
+      _loading = true;
+      _errorText = null;
+    });
+    try {
+      final created = await widget.controller.apiClient.requestJson(
+        ApiTarget.core,
+        '/v2/audit/cases',
+        method: 'POST',
+        token: token,
+        body: <String, dynamic>{
+          'member_id': widget.controller.activeMemberId,
+          'facility_id': PilotIds.facHospital1,
+          'encounter_id': _uuid.v4(),
+          'invoice_doc_id': _uuid.v4(),
+        },
+      );
+      final auditCaseId = created['audit_case_id']?.toString() ?? '';
+      final flags = asJsonMapList(created['flags']);
+      if (flags.isNotEmpty) {
+        final flagId = flags.first['flag_id']?.toString() ?? '';
+        await widget.controller.apiClient.requestJson(
+          ApiTarget.core,
+          '/v2/audit/cases/$auditCaseId/flags/$flagId',
+          method: 'PATCH',
+          token: token,
+          body: <String, dynamic>{
+            'resolution_status': 'RESOLVED_ADJUSTED',
+            'signed_reason': _resolutionReasonCtrl.text.trim(),
+          },
+        );
+      }
+      final exported = await widget.controller.apiClient.requestJson(
+        ApiTarget.core,
+        '/v2/audit/cases/$auditCaseId/export',
+        method: 'POST',
+        token: token,
+      );
+      await _loadAuditCases();
+      setState(() => _statusMsg = 'Bill Pre-Audit ${exported["audit_case_id"]} resolved & EXPORTED.');
+    } on Object catch (e) {
+      setState(() => _errorText = e.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AarogyaSemanticColors.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        const SectionHeading('Quick Hospital Role Sign-In'),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: <Widget>[
+            ActionChip(
+              label: const Text('Login Fleet Planner'),
+              onPressed: () => widget.controller.loginWithPhoneOtpAndOptionalMfa(phone: '+919848000006'),
+            ),
+            ActionChip(
+              label: const Text('Login Bed Mgr'),
+              onPressed: () => widget.controller.loginWithPhoneOtpAndOptionalMfa(phone: '+919848000005'),
+            ),
+            ActionChip(
+              label: const Text('Login Blood Officer'),
+              onPressed: () => widget.controller.loginWithPhoneOtpAndOptionalMfa(phone: '+919848000007'),
+            ),
+            ActionChip(
+              label: const Text('Login Bill Reviewer'),
+              onPressed: () => widget.controller.loginWithPhoneOtpAndOptionalMfa(phone: '+919848000008'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        if (_statusMsg != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Semantics(
+              liveRegion: true,
+              container: true,
+              child: SectionCard(
+                tintColor: colors.brandSoft,
+                borderColor: colors.brandDark,
+                child: Row(
+                  children: <Widget>[
+                    ExcludeSemantics(child: Icon(Icons.info_outline, color: colors.brandDark)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _statusMsg!,
+                        style: TextStyle(fontWeight: FontWeight.w700, color: colors.brandDark),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        if (_errorText != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: StateBoundary(
+              isLoading: false,
+              isEmpty: false,
+              errorText: _errorText,
+              onRetry: () => setState(() => _errorText = null),
+              child: const SizedBox.shrink(),
+            ),
+          ),
+        SectionCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              SectionHeading(
+                'H-SOS-01: Fleet Dispatch & Partial-Unique Crew Lock',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _dispatchIdCtrl,
+                textInputAction: TextInputAction.done,
+                decoration: const InputDecoration(labelText: 'Dispatch UUID'),
+              ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                isExpanded: true,
+                initialValue: _selectedVehicleId,
+                decoration: const InputDecoration(labelText: 'Assigned Ambulance Unit'),
+                items: const <DropdownMenuItem<String>>[
+                  DropdownMenuItem(value: PilotIds.vehicleBls1, child: Text('Owned BLS-01')),
+                  DropdownMenuItem(value: PilotIds.vehicleAls1, child: Text('Owned ALS-01')),
+                  DropdownMenuItem(value: PilotIds.vehicleIcuPartner, child: Text('Partner ICU-01')),
+                ],
+                onChanged: (v) {
+                  if (v != null) {
+                    setState(() {
+                      _selectedVehicleId = v;
+                      _selectedCrewId = v == PilotIds.vehicleIcuPartner
+                          ? PilotIds.crewPartner1
+                          : PilotIds.crewOwned1;
+                    });
+                  }
+                },
+              ),
+              const SizedBox(height: 10),
+              FilledButton.icon(
+                onPressed: _loading ? null : _planFleetDispatch,
+                icon: const ExcludeSemantics(child: Icon(Icons.local_shipping)),
+                label: const Text('Commit Fleet Dispatch Plan'),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        SectionCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              SectionHeading(
+                'H-SOS-02: Atomic SQL Bed Holds',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _bedIdCtrl,
+                textInputAction: TextInputAction.done,
+                decoration: const InputDecoration(labelText: 'Hospital Bed UUID (default: MICU-1)'),
+              ),
+              const SizedBox(height: 10),
+              FilledButton.icon(
+                onPressed: _loading ? null : _holdAtomicBed,
+                icon: const ExcludeSemantics(child: Icon(Icons.bed)),
+                label: const Text('Place 10-Min Atomic Bed Hold'),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        SectionCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              SectionHeading(
+                'Blood / SDP Concentric Ring Console (AC-14)',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: <Widget>[
+                  FilledButton.icon(
+                    onPressed: _loading ? null : _createAndVerifyBloodCase,
+                    style: FilledButton.styleFrom(backgroundColor: colors.dangerDark),
+                    icon: const ExcludeSemantics(child: Icon(Icons.bloodtype)),
+                    label: const Text('Create & Verify O+ PRBC'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: _loading ? null : _closeBloodCase,
+                    icon: const ExcludeSemantics(child: Icon(Icons.check_circle_outline)),
+                    label: const Text('Close (<3s Retract)'),
+                  ),
+                ],
+              ),
+              if (_bloodCase != null) ...<Widget>[
+                const SizedBox(height: 8),
+                Semantics(
+                  liveRegion: true,
+                  container: true,
+                  child: StatusPill(
+                    label: '${_bloodCase!.bloodGroup} ${_bloodCase!.componentType} · Status: ${_bloodCase!.status} · Ring: ${_bloodCase!.currentRingKm}km',
+                    icon: Icons.radar,
+                    background: colors.dangerSoft,
+                    foreground: colors.dangerDark,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        SectionCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              SectionHeading(
+                'Deterministic Bill Pre-Audit Workbench',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _resolutionReasonCtrl,
+                textInputAction: TextInputAction.done,
+                decoration: const InputDecoration(labelText: 'Signed Variance Resolution Reason'),
+              ),
+              const SizedBox(height: 10),
+              FilledButton.icon(
+                onPressed: _loading ? null : _createAndResolveAudit,
+                icon: const ExcludeSemantics(child: Icon(Icons.receipt_long)),
+                label: const Text('Run Pre-Audit, Resolve Flag & Export'),
+              ),
+              ..._auditCases.take(4).map(
+                (c) {
+                  final rawId = c['id']?.toString() ?? 'unknown';
+                  final shortId = rawId.length >= 8 ? rawId.substring(0, 8) : rawId;
+                  return ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text('Case $shortId'),
+                    trailing: StatusPill(
+                      label: c['status']?.toString() ?? 'OPEN',
+                      icon: Icons.verified,
+                      background: colors.brandSoft,
+                      foreground: colors.brandDark,
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
