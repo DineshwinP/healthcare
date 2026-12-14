@@ -222,7 +222,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tabHome => 'Home';
 
   @override
-  String get tabSos => 'SOS';
+  String get tabSos => 'SOS & Map';
 
   @override
   String get tabHealth => 'Health';

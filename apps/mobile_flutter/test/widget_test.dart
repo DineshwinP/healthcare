@@ -5,9 +5,11 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:aarogyatwin_mobile/data/services/api_client.dart';
+import 'package:aarogyatwin_mobile/data/services/location_service.dart';
 import 'package:aarogyatwin_mobile/domain/models/pilot_constants.dart';
 import 'package:aarogyatwin_mobile/main.dart';
 import 'package:aarogyatwin_mobile/ui/core/state/app_controller.dart';
+import 'package:aarogyatwin_mobile/ui/core/widgets/aarogya_map_view.dart';
 
 MockClient _createUiTestClient() {
   return MockClient((http.Request req) async {
@@ -65,7 +67,8 @@ MockClient _createUiTestClient() {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('Mobile viewport renders 10 interfaces, >=48dp 112/108 strip, SOS search & 200% scaling',
+  testWidgets(
+      'Swiggy-style Home, >=48dp 112/108 strip, Map-First SOS, Desk Fallback (T4B-20) & 200% scaling',
       (WidgetTester tester) async {
     final semantics = tester.ensureSemantics();
     try {
@@ -77,8 +80,18 @@ void main() {
 
       final controller = AppController(
         apiClient: ApiClient(clientFactory: _createUiTestClient),
+        locationService: LocationService(
+          detectorOverride: () async => const LocationState(
+            lat: 17.4256,
+            lon: 78.4508,
+            accuracyM: 12,
+            addressLabel: 'Panjagutta, Hyderabad',
+            status: LocationStatus.gpsLive,
+          ),
+        ),
       );
       await controller.initialize();
+      await controller.refreshGpsLocation();
 
       await tester.pumpWidget(AarogyaTwinApp(controller: controller));
       await tester.pumpAndSettle();
@@ -92,9 +105,12 @@ void main() {
       expect(tester.getSize(dial112).height, greaterThanOrEqualTo(48));
       expect(tester.getSize(dial108).height, greaterThanOrEqualTo(48));
 
-      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
-      await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
-      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      // HomeScreen shows Swiggy-style Bento Grid, Pillbox strip, Nearby Map — zero raw INV-* codes
+      expect(find.byKey(const Key('home_search_bar')), findsOneWidget);
+      expect(find.byKey(const Key('home_hero_sos_card')), findsOneWidget);
+      expect(find.textContaining('INV-'), findsNothing);
+      expect(find.textContaining('AC-'), findsNothing);
+      expect(find.textContaining('T4B-'), findsNothing);
 
       final homeScrollable = find
           .descendant(
@@ -102,30 +118,32 @@ void main() {
             matching: find.byType(Scrollable),
           )
           .first;
-
-      // All 10 interface cards exist on Home launcher
       await tester.scrollUntilVisible(
-        find.byKey(const Key('workspace_card_1')),
+        find.byKey(const Key('bento_tile_twin')),
         250,
         scrollable: homeScrollable,
       );
-      await tester.ensureVisible(find.byKey(const Key('workspace_card_1')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('workspace_card_1')), findsOneWidget);
+      expect(find.byKey(const Key('bento_tile_specialist')), findsOneWidget);
+      expect(find.byKey(const Key('bento_tile_pharmacy')), findsOneWidget);
+      expect(find.byKey(const Key('bento_tile_twin')), findsOneWidget);
+
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
 
       await tester.scrollUntilVisible(
-        find.byKey(const Key('workspace_card_10')),
-        300,
+        find.byKey(const Key('home_workspace_switcher_btn')),
+        250,
         scrollable: homeScrollable,
       );
-      await tester.ensureVisible(find.byKey(const Key('workspace_card_10')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('workspace_card_10')), findsOneWidget);
+      expect(find.byKey(const Key('home_nearby_map')), findsOneWidget);
+      expect(find.byKey(const Key('home_workspace_switcher_btn')), findsOneWidget);
 
-      // Open Zero-Login Emergency SOS via bottom navigation
-      await tester.tap(find.text('SOS').last);
+      // Open Zero-Login Emergency SOS & Map via bottom navigation
+      await tester.tap(find.text('SOS & Map').last);
       await tester.pumpAndSettle();
 
+      expect(find.byType(AarogyaMapView), findsWidgets);
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
 
@@ -147,7 +165,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('CARDIOLOGIST'), findsOneWidget);
 
-      // Simulate map outage -> list remains accessible
+      // Simulate map outage -> accessible Zero-Map Desk Corridor fallback activates seamlessly (T4B-20)
       final mapFallbackBtn = find.byKey(const Key('sos_toggle_map_fallback_btn'));
       await tester.scrollUntilVisible(
         mapFallbackBtn,
@@ -158,7 +176,20 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(mapFallbackBtn);
       await tester.pumpAndSettle();
-      expect(find.textContaining('CARDIOLOGIST'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('sos_corridor_map')),
+        -250,
+        scrollable: sosScrollable,
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Accessible Desk Corridor Mode'), findsOneWidget);
+      expect(find.textContaining('CARDIOLOGIST · Tier 1'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.textContaining('CARDIOLOGIST · Aarogya Apex'),
+        250,
+        scrollable: sosScrollable,
+      );
+      expect(find.textContaining('CARDIOLOGIST · Aarogya Apex'), findsOneWidget);
 
       // Verify 200% text scaling + Telugu locale + Senior Mode + High Contrast causes zero layout exceptions
       tester.platformDispatcher.textScaleFactorTestValue = 2.0;
@@ -174,7 +205,7 @@ void main() {
     }
   });
 
-  testWidgets('Offline Pillbox & Offline Commerce Lock + Care Ops & Field/Gov navigation',
+  testWidgets('Offline Pillbox & Offline Commerce Lock + Member Switch Cache Clear (INV-08)',
       (WidgetTester tester) async {
     final semantics = tester.ensureSemantics();
     try {
@@ -191,6 +222,12 @@ void main() {
 
       await tester.pumpWidget(AarogyaTwinApp(controller: controller));
       await tester.pumpAndSettle();
+
+      // Verify member switch bumps memberCacheEpoch and clears active clinical state (INV-08)
+      final epochBefore = controller.memberCacheEpoch;
+      controller.switchMember(PilotIds.memberMother);
+      await tester.pumpAndSettle();
+      expect(controller.memberCacheEpoch, epochBefore + 1);
 
       // Go to Health -> Pillbox, save offline, enable Offline Preview -> verify checkout lock
       await tester.tap(find.text('Health').last);
@@ -221,13 +258,13 @@ void main() {
       expect(find.textContaining('Offline — Last synced'), findsOneWidget);
 
       await tester.scrollUntilVisible(
-        find.text('Rx/Lab/Care'),
+        find.text('Pharmacy & Labs'),
         -250,
         scrollable: healthScrollable,
       );
-      await tester.ensureVisible(find.text('Rx/Lab/Care'));
+      await tester.ensureVisible(find.text('Pharmacy & Labs'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Rx/Lab/Care'));
+      await tester.tap(find.text('Pharmacy & Labs'));
       await tester.pumpAndSettle();
       expect(find.textContaining('OFFLINE COMMERCE BLOCKED'), findsOneWidget);
 
@@ -257,7 +294,7 @@ void main() {
     }
   });
 
-  testWidgets('Tablet viewport renders scrollable NavigationRail, 2-col grid & contrast/target checks at 200% scale',
+  testWidgets('Tablet viewport renders scrollable NavigationRail & contrast/target checks at 200% scale',
       (WidgetTester tester) async {
     final semantics = tester.ensureSemantics();
     try {

@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'package:intl/intl.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 import '../../../data/services/api_client.dart';
+import '../../../data/services/location_service.dart';
 import '../../../data/services/ws_service.dart';
 import '../../../domain/models/core_models.dart';
 import '../../../domain/models/emergency_models.dart';
@@ -10,6 +12,7 @@ import '../../../domain/models/pilot_constants.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../core/state/app_controller.dart';
 import '../../core/theme/aarogya_theme.dart';
+import '../../core/widgets/aarogya_map_view.dart';
 import '../../core/widgets/shared_widgets.dart';
 
 class SosScreen extends StatefulWidget {
@@ -28,17 +31,16 @@ class SosScreen extends StatefulWidget {
 
 class _SosScreenState extends State<SosScreen> {
   final Uuid _uuid = const Uuid();
-  final TextEditingController _landmarkCtrl =
-      TextEditingController(text: 'Panjagutta Circle, Hyderabad');
+  late final TextEditingController _landmarkCtrl;
   final TextEditingController _callbackCtrl = TextEditingController(text: '+919848000099');
-  final TextEditingController _symptomCtrl =
-      TextEditingController(text: 'Sudden severe chest pain');
+  final TextEditingController _symptomCtrl = TextEditingController(text: 'Sudden severe chest pain');
   final TextEditingController _qrTokenCtrl = TextEditingController();
 
-  int _subTab = 0; // 0: Intake, 1: Specialists, 2: Case Tracker, 3: Public Emergency QR
+  int _subTab = 0; // 0: Intake, 1: Specialists, 2: Live Tracker, 3: Emergency QR
   bool _gpsReady = true;
   bool _mapFailed = false;
   String? _selectedProblem = 'chest_pain';
+  String? _selectedFacilityId;
 
   bool _loading = false;
   String? _errorText;
@@ -62,6 +64,8 @@ class _SosScreenState extends State<SosScreen> {
   @override
   void initState() {
     super.initState();
+    _landmarkCtrl = TextEditingController(text: widget.controller.locationState.addressLabel);
+    _gpsReady = widget.controller.locationState.status != LocationStatus.permissionDenied;
     if (widget.initialPublicCardToken != null && widget.initialPublicCardToken!.isNotEmpty) {
       _subTab = 3;
       if (widget.initialPublicCardToken != 'preview') {
@@ -83,6 +87,18 @@ class _SosScreenState extends State<SosScreen> {
     super.dispose();
   }
 
+  bool get _sendGpsOrigin =>
+      _gpsReady && widget.controller.locationState.status != LocationStatus.permissionDenied;
+
+  Map<String, dynamic> get _pickupPayload {
+    final loc = widget.controller.locationState;
+    return <String, dynamic>{
+      'lat': loc.lat,
+      'lon': loc.lon,
+      'accuracy_m': loc.accuracyM,
+    };
+  }
+
   Future<String> _ensureSosCaseOpened() async {
     if (widget.controller.activeSosCaseId != null) {
       return widget.controller.activeSosCaseId!;
@@ -93,8 +109,7 @@ class _SosScreenState extends State<SosScreen> {
       method: 'POST',
       body: <String, dynamic>{
         'client_incident_nonce': _uuid.v4(),
-        if (_gpsReady)
-          'pickup': <String, dynamic>{'lat': 17.4156, 'lon': 78.4483, 'accuracy_m': 12.0},
+        if (_sendGpsOrigin) 'pickup': _pickupPayload,
         if (_landmarkCtrl.text.trim().isNotEmpty) 'landmark': _landmarkCtrl.text.trim(),
         if (_callbackCtrl.text.trim().isNotEmpty) 'callback_phone': _callbackCtrl.text.trim(),
         if (_selectedProblem != null) 'confirmed_problem_code': _selectedProblem,
@@ -105,7 +120,7 @@ class _SosScreenState extends State<SosScreen> {
     final receipt = res['case_receipt']?.toString() ?? '';
     widget.controller.activeSosCaseId = caseId;
     widget.controller.activeCaseReceipt = receipt;
-    widget.controller.announce('Emergency SOS case opened ($caseId)');
+    widget.controller.announce('Emergency SOS case opened');
     _connectCaseWs(caseId);
     return caseId;
   }
@@ -128,7 +143,7 @@ class _SosScreenState extends State<SosScreen> {
         widget.controller.clearOnConsentRevoke();
         setState(() {
           _consentGrantId = null;
-          _statusMsg = 'REVOKE_CLEAR received: Twin share ended; ambulance & 112/108 stay active.';
+          _statusMsg = 'Consent revoked: Twin brief cleared immediately; ambulance & 112/108 stay active.';
         });
       },
     )..connect();
@@ -144,8 +159,7 @@ class _SosScreenState extends State<SosScreen> {
       final body = <String, dynamic>{
         'locale': widget.controller.localeCode,
         'radius_m': 25000,
-        if (_gpsReady)
-          'origin': <String, dynamic>{'lat': 17.4156, 'lon': 78.4483, 'accuracy_m': 15.0},
+        if (_sendGpsOrigin) 'origin': _pickupPayload,
         if (_landmarkCtrl.text.trim().isNotEmpty) 'landmark': _landmarkCtrl.text.trim(),
         if (_selectedProblem != null) 'problem_code': _selectedProblem,
         if (_symptomCtrl.text.trim().isNotEmpty) 'confirmed_text': _symptomCtrl.text.trim(),
@@ -157,10 +171,14 @@ class _SosScreenState extends State<SosScreen> {
         method: 'POST',
         body: body,
       );
+      final parsed = SpecialistSearchResult.fromJson(res);
       setState(() {
-        _searchResult = SpecialistSearchResult.fromJson(res);
+        _searchResult = parsed;
+        if (parsed.cards.isNotEmpty) {
+          _selectedFacilityId ??= parsed.cards.first.facilityId;
+        }
         _subTab = 1;
-        _statusMsg = 'Found ${_searchResult!.cards.length} verified clinicians (${_searchResult!.mode} mode)';
+        _statusMsg = 'Found ${parsed.cards.length} verified specialist(s) (${parsed.mode} mode)';
       });
     } on Object catch (e) {
       setState(() => _errorText = e.toString());
@@ -184,17 +202,18 @@ class _SosScreenState extends State<SosScreen> {
         caseReceipt: widget.controller.activeCaseReceipt,
         body: <String, dynamic>{
           'actor_kind': 'CALLER',
-          if (_gpsReady)
-            'pickup': <String, dynamic>{'lat': 17.4156, 'lon': 78.4483, 'accuracy_m': 12.0},
+          if (_sendGpsOrigin) 'pickup': _pickupPayload,
           if (_landmarkCtrl.text.trim().isNotEmpty) 'landmark': _landmarkCtrl.text.trim(),
-          'preferred_hospital_id': PilotIds.facHospital1,
+          'preferred_hospital_id': _selectedFacilityId ?? PilotIds.facHospital1,
         },
       );
       widget.controller.activeDispatchId = res['dispatch_id']?.toString();
       await _refreshCaseSnapshot();
       setState(() {
+        _selectedFacilityId ??= PilotIds.facHospital1;
         _subTab = 2;
-        _statusMsg = 'Ambulance dispatch requested (ID: ${widget.controller.activeDispatchId}) — independent of login/doctor accept!';
+        _statusMsg =
+            'Ambulance dispatched (ID: ${widget.controller.activeDispatchId}) — zero-login & non-blocking.';
       });
     } on Object catch (e) {
       setState(() => _errorText = e.toString());
@@ -227,8 +246,9 @@ class _SosScreenState extends State<SosScreen> {
       widget.controller.activeAttemptVersion = asInt(res['attempt_version'], fallback: 1);
       await _refreshCaseSnapshot();
       setState(() {
+        _selectedFacilityId = card.facilityId;
         _subTab = 2;
-        _statusMsg = 'Doctor alert committed (15s ring -> 20s cascade -> 60s supervisor SLA).';
+        _statusMsg = 'Specialist alerted (15s ring -> 20s cascade -> 60s supervisor SLA).';
       });
     } on Object catch (e) {
       setState(() => _errorText = e.toString());
@@ -285,11 +305,11 @@ class _SosScreenState extends State<SosScreen> {
       setState(() {
         if (grant) {
           _consentGrantId = res['grant_id']?.toString();
-          _statusMsg = 'Named emergency share ACTIVE (grant: $_consentGrantId).';
+          _statusMsg = 'Emergency Health Twin shared cleanly with lead clinician.';
         } else {
           _consentGrantId = null;
           widget.controller.clearOnConsentRevoke();
-          _statusMsg = 'Consent REVOKED immediately — ambulance remains live.';
+          _statusMsg = 'Consent REVOKED immediately — ambulance dispatch stays active.';
         }
       });
     } on Object catch (e) {
@@ -352,7 +372,7 @@ class _SosScreenState extends State<SosScreen> {
           _publicCard = cached;
           _statusMsg = cached == null
               ? 'No cached emergency card stored locally'
-              : 'Loaded AES-256-GCM offline emergency card (verified ${cached.lastVerifiedAt})';
+              : 'Loaded AES-256-GCM offline emergency card (verified ${_formatReadableIso(cached.lastVerifiedAt)})';
         });
         return;
       }
@@ -380,6 +400,38 @@ class _SosScreenState extends State<SosScreen> {
     return DateFormat('dd MMM yyyy, HH:mm').format(dt.toLocal());
   }
 
+  List<MapFacilityPin> _buildEmergencyPins(LocationState loc) {
+    final basePins = buildNearbyCorridorPins(loc)
+        .where((p) => p.kind == MapFacilityKind.hospitalEr || p.kind == MapFacilityKind.bloodBank)
+        .toList();
+
+    final searchCards = _searchResult?.cards ?? <SpecialistCard>[];
+    if (searchCards.isEmpty) return basePins;
+
+    final out = <MapFacilityPin>[];
+    final seenFacilities = <String>{};
+    for (final c in searchCards) {
+      if (!seenFacilities.add(c.facilityId)) continue;
+      final matchedSite = kCorridorFacilitySites.where((s) => s.facilityId == c.facilityId).firstOrNull;
+      final siteLat = matchedSite?.lat ?? 17.3850;
+      final siteLon = matchedSite?.lon ?? 78.4867;
+      out.add(
+        MapFacilityPin(
+          id: c.facilityId,
+          facilityId: c.facilityId,
+          title: c.facilityName,
+          subtitle: '${c.specialtyCode} · Tier ${c.matchTier}',
+          kind: MapFacilityKind.hospitalEr,
+          lat: siteLat,
+          lon: siteLon,
+          etaText: c.routeEtaS != null ? '${(c.routeEtaS! / 60).ceil()}m' : '${c.distanceM}m',
+          badge: c.availableSlots > 0 ? 'On Duty' : 'Busy',
+        ),
+      );
+    }
+    return out.isNotEmpty ? out : basePins;
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -387,198 +439,295 @@ class _SosScreenState extends State<SosScreen> {
       builder: (context, _) {
         final l10n = AppLocalizations.of(context);
         final colors = AarogyaSemanticColors.of(context);
+        final loc = widget.controller.locationState;
+        final pins = _buildEmergencyPins(loc);
+
+        // Find route destination & simulated ambulance position along corridor when dispatched
+        MapFacilityPin? selectedPin;
+        for (final p in pins) {
+          if (p.id == _selectedFacilityId) {
+            selectedPin = p;
+            break;
+          }
+        }
+        selectedPin ??= pins.isNotEmpty ? pins.first : null;
+
+        final LatLng? destinationPt =
+            selectedPin != null ? LatLng(selectedPin.lat, selectedPin.lon) : null;
+        final LatLng? ambulancePt = _caseSnapshot?.ambulanceState != null && destinationPt != null
+            ? LatLng(
+                (loc.lat + destinationPt.latitude) / 2,
+                (loc.lon + destinationPt.longitude) / 2,
+              )
+            : null;
+
         return ListView(
-      key: const Key('sos_scroll'),
-      padding: const EdgeInsets.all(16),
-      children: <Widget>[
-        WorkspaceHeroCard(
-          badge: 'INTERFACE 1 · PUBLIC_EMERGENCY · ZERO LOGIN REQUIRED',
-          title: l10n.sosTitle,
-          subtitle: l10n.sosSubtitle,
-          gradientColors: <Color>[colors.dangerDark, colors.dangerDark],
-          actions: <Widget>[
-            FilledButton.icon(
-              key: const Key('sos_hero_ambulance_btn'),
-              onPressed: _loading ? null : _requestAmbulanceImmediate,
-              style: FilledButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: colors.dangerDark,
-              ),
-              icon: const ExcludeSemantics(child: Icon(Icons.local_shipping)),
-              label: Text(l10n.sosRequestAmbulance),
+          key: const Key('sos_scroll'),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          children: <Widget>[
+            // Top 45% Rapido/Uber Map Canvas (gracefully degrades to Desk List when _mapFailed or GPS denied)
+            AarogyaMapView(
+              key: const Key('sos_corridor_map'),
+              height: 255,
+              pickupLat: loc.lat,
+              pickupLon: loc.lon,
+              addressLabel: _landmarkCtrl.text.trim().isEmpty ? loc.addressLabel : _landmarkCtrl.text.trim(),
+              pins: pins,
+              selectedPinId: _selectedFacilityId ?? selectedPin?.id,
+              routeDestination: destinationPt,
+              ambulancePoint: ambulancePt,
+              offlineMode: !widget.controller.isOnline,
+              mapUnavailable: _mapFailed || !_sendGpsOrigin,
+              isGpsLive: _sendGpsOrigin && loc.status == LocationStatus.gpsLive,
+              onPinSelected: (pin) {
+                setState(() {
+                  _selectedFacilityId = pin.facilityId;
+                  _statusMsg = 'Selected receiving site: ${pin.title} (${pin.etaText})';
+                });
+              },
+              onRecenter: () => widget.controller.refreshGpsLocation(),
+              onToggleDeskMode: () => setState(() => _mapFailed = !_mapFailed),
             ),
-            OutlinedButton.icon(
-              key: const Key('sos_hero_specialists_btn'),
-              onPressed: _loading ? null : () => _searchSpecialists(),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: Colors.white,
-                side: const BorderSide(color: Colors.white, width: 1.4),
-              ),
-              icon: const ExcludeSemantics(child: Icon(Icons.medical_services)),
-              label: Text(l10n.sosFindSpecialists),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: const <({int id, String label, String semanticLabel, IconData icon})>[
-            (id: 0, label: 'P-SOS-01 Intake', semanticLabel: 'Step P-SOS-01 Emergency Intake', icon: Icons.edit_note),
-            (id: 1, label: 'Specialists', semanticLabel: 'Specialist & ER Roster', icon: Icons.person_search),
-            (id: 2, label: 'Live Case', semanticLabel: 'Live SOS Case Tracker', icon: Icons.track_changes),
-            (id: 3, label: 'QR Card', semanticLabel: 'Public Rotating Emergency QR Card', icon: Icons.qr_code),
-          ]
-              .map(
-                (item) => Semantics(
-                  label: item.semanticLabel,
-                  selected: _subTab == item.id,
-                  child: ChoiceChip(
-                    avatar: ExcludeSemantics(child: Icon(item.icon, size: 18)),
-                    label: Text(item.label),
-                    selected: _subTab == item.id,
-                    onSelected: (_) => setState(() => _subTab = item.id),
+            const SizedBox(height: 10),
+
+            // Selected Facility Quick Strip when map pin is chosen
+            if (selectedPin != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: colors.blueSoft,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: colors.blue.withValues(alpha: 0.25)),
+                  ),
+                  child: Row(
+                    children: <Widget>[
+                      ExcludeSemantics(
+                        child: Icon(Icons.local_hospital_rounded, color: colors.blue, size: 20),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Nearest Receiving ER: ${selectedPin.title}',
+                          style: TextStyle(
+                            color: colors.blue,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 13.5,
+                          ),
+                        ),
+                      ),
+                      StatusPill(
+                        label: selectedPin.etaText,
+                        icon: Icons.directions_car,
+                        background: Colors.white,
+                        foreground: colors.blue,
+                      ),
+                    ],
                   ),
                 ),
-              )
-              .toList(),
-        ),
-        const SizedBox(height: 12),
-        if (_statusMsg != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Semantics(
-              container: true,
-              liveRegion: true,
-              child: SectionCard(
-                tintColor: colors.brandSoft,
-                borderColor: colors.brandDark,
-                child: Row(
-                  children: <Widget>[
-                    ExcludeSemantics(child: Icon(Icons.info_outline, color: colors.brandDark)),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        _statusMsg!,
-                        style: TextStyle(fontWeight: FontWeight.w700, color: colors.brandDark),
+              ),
+
+            // Bottom Sheet Card Style Tabs + Content
+            SectionCard(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  const ModernBottomSheetHandle(),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: const <({int id, String label, String semanticLabel, IconData icon})>[
+                      (id: 0, label: 'SOS Intake', semanticLabel: 'Emergency SOS Intake Form', icon: Icons.emergency_rounded),
+                      (id: 1, label: 'Specialists', semanticLabel: 'Ranked Specialist List', icon: Icons.medical_services_outlined),
+                      (id: 2, label: 'Live Tracker', semanticLabel: 'Live Emergency Case Tracker', icon: Icons.track_changes),
+                      (id: 3, label: 'Emergency QR', semanticLabel: 'Public Medical ID QR Card', icon: Icons.qr_code_2_rounded),
+                    ]
+                        .map(
+                          (item) => Semantics(
+                            label: item.semanticLabel,
+                            selected: _subTab == item.id,
+                            child: ChoiceChip(
+                              avatar: ExcludeSemantics(child: Icon(item.icon, size: 18)),
+                              label: Text(item.label),
+                              selected: _subTab == item.id,
+                              onSelected: (_) => setState(() => _subTab = item.id),
+                            ),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                  const SizedBox(height: 12),
+                  if (_statusMsg != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Semantics(
+                        container: true,
+                        liveRegion: true,
+                        child: SectionCard(
+                          padding: const EdgeInsets.all(12),
+                          tintColor: colors.brandSoft,
+                          borderColor: colors.brandDark,
+                          child: Row(
+                            children: <Widget>[
+                              ExcludeSemantics(child: Icon(Icons.info_outline, color: colors.brandDark)),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  _statusMsg!,
+                                  style: TextStyle(fontWeight: FontWeight.w700, color: colors.brandDark),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
-                  ],
-                ),
+                  if (_errorText != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: StateBoundary(
+                        isLoading: false,
+                        isEmpty: false,
+                        errorText: _errorText,
+                        onRetry: () => setState(() => _errorText = null),
+                        child: const SizedBox.shrink(),
+                      ),
+                    ),
+                  if (_subTab == 0) _buildIntake(l10n, colors),
+                  if (_subTab == 1) _buildSpecialists(l10n, colors),
+                  if (_subTab == 2) _buildCaseTracker(colors),
+                  if (_subTab == 3) _buildPublicCard(colors),
+                ],
               ),
             ),
-          ),
-        if (_errorText != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: StateBoundary(
-              isLoading: false,
-              isEmpty: false,
-              errorText: _errorText,
-              onRetry: () => setState(() => _errorText = null),
-              child: const SizedBox.shrink(),
-            ),
-          ),
-        if (_subTab == 0) _buildIntake(l10n, colors),
-        if (_subTab == 1) _buildSpecialists(l10n, colors),
-        if (_subTab == 2) _buildCaseTracker(colors),
-        if (_subTab == 3) _buildPublicCard(colors),
-      ],
-    );
+          ],
+        );
       },
     );
   }
 
   Widget _buildIntake(AppLocalizations l10n, AarogyaSemanticColors colors) {
-    return SectionCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: <Widget>[
-              StatusPill(
-                label: _gpsReady ? l10n.sosGpsReady : l10n.sosGpsDenied,
-                icon: _gpsReady ? Icons.gps_fixed : Icons.gps_off,
-                background: _gpsReady ? colors.successSoft : colors.amberSoft,
-                foreground: _gpsReady ? colors.success : colors.amber,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: <Widget>[
+            StatusPill(
+              label: _sendGpsOrigin ? l10n.sosGpsReady : l10n.sosGpsDenied,
+              icon: _sendGpsOrigin ? Icons.gps_fixed : Icons.gps_off,
+              background: _sendGpsOrigin ? colors.successSoft : colors.amberSoft,
+              foreground: _sendGpsOrigin ? colors.successDark : colors.amberDark,
+            ),
+            TextButton(
+              key: const Key('sos_toggle_gps_btn'),
+              onPressed: () {
+                setState(() => _gpsReady = !_gpsReady);
+                if (!_gpsReady) {
+                  widget.controller.setPermissionDeniedFallback();
+                } else {
+                  widget.controller.refreshGpsLocation();
+                }
+              },
+              child: Text(_sendGpsOrigin ? 'Use Desk Landmark Mode' : 'Restore Live GPS'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        SectionHeading(l10n.sosChipsLabel),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: _problemChips.map((chip) {
+            final selected = _selectedProblem == chip.key;
+            return ChoiceChip(
+              key: Key('sos_chip_${chip.key}'),
+              selected: selected,
+              selectedColor: colors.dangerSoft,
+              side: BorderSide(
+                color: selected ? colors.dangerDark : colors.borderStrong,
+                width: selected ? 1.6 : 1,
               ),
-              TextButton(
-                key: const Key('sos_toggle_gps_btn'),
-                onPressed: () => setState(() => _gpsReady = !_gpsReady),
-                child: Text(_gpsReady ? 'Simulate Denied GPS' : 'Restore GPS'),
+              label: Text(
+                chip.value,
+                style: TextStyle(
+                  color: selected ? colors.dangerDark : AarogyaTokens.textPrimary,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-            ],
+              onSelected: (_) => setState(() => _selectedProblem = selected ? null : chip.key),
+            );
+          }).toList(),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _symptomCtrl,
+          maxLines: 2,
+          textInputAction: TextInputAction.next,
+          decoration: InputDecoration(labelText: l10n.sosTranscriptLabel),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _landmarkCtrl,
+          autofillHints: const <String>[AutofillHints.fullStreetAddress],
+          textInputAction: TextInputAction.next,
+          decoration: InputDecoration(labelText: l10n.sosLandmarkLabel),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _callbackCtrl,
+          keyboardType: TextInputType.phone,
+          autofillHints: const <String>[AutofillHints.telephoneNumber],
+          textInputAction: TextInputAction.done,
+          decoration: InputDecoration(labelText: l10n.sosCallbackLabel),
+        ),
+        const SizedBox(height: 14),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: <Widget>[
+            FilledButton.icon(
+              key: const Key('sos_request_ambulance_btn'),
+              onPressed: _loading ? null : _requestAmbulanceImmediate,
+              style: FilledButton.styleFrom(backgroundColor: colors.dangerDark),
+              icon: const ExcludeSemantics(child: Icon(Icons.local_shipping_rounded)),
+              label: Text(l10n.sosRequestAmbulance),
+            ),
+            FilledButton.icon(
+              key: const Key('sos_find_specialists_btn'),
+              onPressed: _loading ? null : () => _searchSpecialists(),
+              style: FilledButton.styleFrom(backgroundColor: colors.blue),
+              icon: const ExcludeSemantics(child: Icon(Icons.search_rounded)),
+              label: Text(l10n.sosFindSpecialists),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          title: Text(
+            'Safety & Compliance Checks',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
           ),
-          const SizedBox(height: 12),
-          SectionHeading(l10n.sosChipsLabel),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: _problemChips.map((chip) {
-              final selected = _selectedProblem == chip.key;
-              return ChoiceChip(
-                key: Key('sos_chip_${chip.key}'),
-                selected: selected,
-                label: Text(chip.value),
-                onSelected: (_) => setState(() => _selectedProblem = selected ? null : chip.key),
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: 14),
-          TextField(
-            controller: _symptomCtrl,
-            maxLines: 2,
-            textInputAction: TextInputAction.next,
-            decoration: InputDecoration(labelText: l10n.sosTranscriptLabel),
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: _landmarkCtrl,
-            autofillHints: const <String>[AutofillHints.fullStreetAddress],
-            textInputAction: TextInputAction.next,
-            decoration: InputDecoration(labelText: l10n.sosLandmarkLabel),
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: _callbackCtrl,
-            keyboardType: TextInputType.phone,
-            autofillHints: const <String>[AutofillHints.telephoneNumber],
-            textInputAction: TextInputAction.done,
-            decoration: InputDecoration(labelText: l10n.sosCallbackLabel),
-          ),
-          const SizedBox(height: 14),
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: <Widget>[
-              FilledButton.icon(
-                key: const Key('sos_find_specialists_btn'),
-                onPressed: _loading ? null : () => _searchSpecialists(),
-                icon: const ExcludeSemantics(child: Icon(Icons.search)),
-                label: Text(l10n.sosFindSpecialists),
-              ),
-              FilledButton.icon(
-                key: const Key('sos_request_ambulance_btn'),
-                onPressed: _loading ? null : _requestAmbulanceImmediate,
-                style: FilledButton.styleFrom(backgroundColor: colors.dangerDark),
-                icon: const ExcludeSemantics(child: Icon(Icons.local_hospital)),
-                label: Text(l10n.sosRequestAmbulance),
-              ),
-              OutlinedButton.icon(
+          children: <Widget>[
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
                 key: const Key('sos_test_inv01_btn'),
                 onPressed: _loading ? null : () => _searchSpecialists(testRejectCommercial: true),
                 icon: const ExcludeSemantics(child: Icon(Icons.gpp_bad_outlined)),
-                label: const Text('Verify INV-01 Reject (400)'),
+                label: const Text('Verify Commercial Ranking Reject (400)'),
               ),
-            ],
-          ),
-        ],
-      ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -588,12 +737,16 @@ class _SosScreenState extends State<SosScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         SectionCard(
+          padding: const EdgeInsets.all(12),
           tintColor: colors.brandSoft,
           borderColor: colors.brandDark,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text(l10n.sosZeroCommercialBanner, style: const TextStyle(fontWeight: FontWeight.w700)),
+              Text(
+                'Zero Commercial Ranking Guarantee: Ordered strictly by clinical match tier, route ETA, and distance.',
+                style: TextStyle(fontWeight: FontWeight.w700, color: colors.brandDark),
+              ),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
@@ -609,7 +762,7 @@ class _SosScreenState extends State<SosScreen> {
                   TextButton(
                     key: const Key('sos_toggle_map_fallback_btn'),
                     onPressed: () => setState(() => _mapFailed = !_mapFailed),
-                    child: Text(_mapFailed ? 'Show Map Site Preview' : 'Simulate Map Outage'),
+                    child: Text(_mapFailed ? 'Restore Map View' : 'Simulate Map Outage (Desk List)'),
                   ),
                 ],
               ),
@@ -617,59 +770,26 @@ class _SosScreenState extends State<SosScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        if (_mapFailed)
-          Semantics(
-            liveRegion: true,
-            container: true,
-            child: SectionCard(
-              tintColor: colors.amberSoft,
-              borderColor: colors.amberBorder,
-              child: Row(
-                children: <Widget>[
-                  ExcludeSemantics(child: Icon(Icons.warning_amber_rounded, color: colors.amber)),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      l10n.sosMapUnavailableFallback,
-                      style: TextStyle(color: colors.amber, fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          )
-        else
-          SectionCard(
-            child: ListTile(
-              leading: ExcludeSemantics(
-                child: CircleAvatar(
-                  backgroundColor: colors.brandSoft,
-                  child: Icon(Icons.location_city, color: colors.brandDark),
-                ),
-              ),
-              title: const Text(
-                'Hospital-Site Corridor Pins Active (Zero Private Clinician GPS)',
-                style: TextStyle(fontWeight: FontWeight.w700),
-              ),
-              subtitle: const Text('Hyderabad Corridor · Ranked strictly by Match Tier -> ETA -> Distance'),
-            ),
-          ),
-        const SizedBox(height: 12),
         const SectionHeading('Verified Specialist & ER Roster'),
         const SizedBox(height: 8),
         StateBoundary(
           isLoading: _loading,
           isEmpty: result == null || result.cards.isEmpty,
-          emptyTitle: result == null ? 'Run Specialist Search first' : 'Desk Fallback Mode Active',
+          emptyTitle: result == null ? 'Search nearby specialists' : 'Desk Fallback Active',
           emptySubtitle: result == null
-              ? 'Tap Find Specialists above to rank verified ER & specialist clinicians.'
-              : 'No GPS coordinates or slots matched; request ambulance immediately or dial 112 / 108.',
+              ? 'Tap below to rank verified ER & specialist clinicians by fastest ETA.'
+              : 'Request immediate ambulance dispatch or dial 112 / 108.',
           onRetry: () => _searchSpecialists(),
           child: Column(
             children: (result?.cards ?? <SpecialistCard>[]).map((card) {
+              final etaLabel = card.routeEtaS != null
+                  ? '${(card.routeEtaS! / 60).ceil()} min · ${card.etaStatus}'
+                  : '${card.distanceM}m away';
               return Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: SectionCard(
+                  padding: const EdgeInsets.all(14),
+                  tintColor: colors.bgSubtle,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
@@ -678,21 +798,34 @@ class _SosScreenState extends State<SosScreen> {
                         runSpacing: 6,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: <Widget>[
-                          Text(
-                            '${card.specialtyCode} · ${card.facilityName}',
-                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                          StatusPill(
+                            label: 'Tier ${card.matchTier}',
+                            icon: Icons.star_rounded,
+                            background: colors.blueSoft,
+                            foreground: colors.blue,
+                          ),
+                          StatusPill(
+                            label: etaLabel,
+                            icon: Icons.schedule,
+                            background: Colors.white,
+                            foreground: colors.brandDark,
                           ),
                           StatusPill(
                             label: card.availableSlots > 0 ? 'ON DUTY' : 'BUSY',
                             icon: card.availableSlots > 0 ? Icons.check_circle : Icons.pause_circle,
                             background: card.availableSlots > 0 ? colors.successSoft : colors.amberSoft,
-                            foreground: card.availableSlots > 0 ? colors.success : colors.amber,
+                            foreground: card.availableSlots > 0 ? colors.successDark : colors.amberDark,
                           ),
                         ],
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 8),
                       Text(
-                        'Tier ${card.matchTier} · ETA: ${card.routeEtaS != null ? "${(card.routeEtaS! / 60).ceil()}m (${card.etaStatus})" : "ETA Unavailable (${card.distanceM}m straight-line)"} · Verified until ${_formatReadableIso(card.verifiedUntil)}',
+                        '${card.specialtyCode} · ${card.facilityName}',
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Verified until ${_formatReadableIso(card.verifiedUntil)} · Hospital-site pin only',
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                       const SizedBox(height: 10),
@@ -700,7 +833,7 @@ class _SosScreenState extends State<SosScreen> {
                         hint: 'Alert ${card.specialtyCode} at ${card.facilityName}',
                         child: FilledButton.icon(
                           onPressed: _loading || card.availableSlots <= 0 ? null : () => _alertDoctor(card),
-                          icon: const ExcludeSemantics(child: Icon(Icons.notifications_active)),
+                          icon: const ExcludeSemantics(child: Icon(Icons.notifications_active_rounded)),
                           label: const Text('Alert Specialist'),
                         ),
                       ),
@@ -721,79 +854,64 @@ class _SosScreenState extends State<SosScreen> {
       isLoading: _loading,
       isEmpty: snap == null,
       emptyTitle: 'No active SOS case yet',
-      emptySubtitle: 'Open an emergency intake or ambulance dispatch from P-SOS-01.',
+      emptySubtitle: 'Request an ambulance or alert a specialist from SOS Intake.',
       onRetry: _refreshCaseSnapshot,
       child: snap == null
           ? const SizedBox.shrink()
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                const SectionHeading('Live Emergency Triage & Dispatch'),
-                const SizedBox(height: 8),
-                SectionCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Semantics(
-                        liveRegion: true,
-                        container: true,
-                        child: Wrap(
-                          spacing: 8,
-                          runSpacing: 6,
-                          children: <Widget>[
-                            StatusPill(
-                              label: 'Triage: ${snap.state}',
-                              icon: Icons.monitor_heart,
-                              background: colors.brandSoft,
-                              foreground: colors.brandDark,
-                            ),
-                            StatusPill(
-                              label: 'Media: ${snap.contactMode}',
-                              icon: Icons.videocam_outlined,
-                              background: colors.blueSoft,
-                              foreground: colors.blue,
-                            ),
-                            StatusPill(
-                              label: 'Ambulance: ${snap.ambulanceState ?? "NOT_REQUESTED"}',
-                              icon: Icons.local_shipping,
-                              background: colors.dangerSoft,
-                              foreground: colors.dangerDark,
-                            ),
-                          ],
-                        ),
+                const SectionHeading('Live Dispatch & Triage Progress'),
+                const SizedBox(height: 10),
+                // 3-Step Uber-style Live Timeline
+                _TimelineStepRow(
+                  stepNumber: '1',
+                  title: 'SOS Opened (No-Login Guarantee)',
+                  subtitle: 'Case ID: ${snap.caseId}',
+                  completed: true,
+                  active: snap.state == 'OPEN',
+                  color: colors.successDark,
+                ),
+                _TimelineStepRow(
+                  stepNumber: '2',
+                  title: 'Clinician Escalation (15s -> 20s -> 60s SLA)',
+                  subtitle: 'State: ${snap.state} · Media: ${snap.contactMode}',
+                  completed: snap.hasLead || snap.state == 'ACCEPTED' || snap.state == 'CLOSED',
+                  active: snap.state == 'ALERTING' || snap.state == 'RINGING' || snap.state == 'CASCADED',
+                  color: colors.blue,
+                ),
+                _TimelineStepRow(
+                  stepNumber: '3',
+                  title: 'Ambulance Transport Dispatch',
+                  subtitle: 'Status: ${snap.ambulanceState ?? "NOT_REQUESTED"}${snap.latestAnnotationRev != null ? " · ICU Rev #${snap.latestAnnotationRev}" : ""}',
+                  completed: snap.ambulanceState == 'ARRIVED' || snap.ambulanceState == 'HANDED_OVER' || snap.ambulanceState == 'CLOSED',
+                  active: snap.ambulanceState != null && snap.ambulanceState != 'CLOSED',
+                  color: colors.dangerDark,
+                  isLast: true,
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: <Widget>[
+                    FilledButton.icon(
+                      onPressed: _loading ? null : _refreshCaseSnapshot,
+                      icon: const ExcludeSemantics(child: Icon(Icons.refresh)),
+                      label: const Text('Refresh Status'),
+                    ),
+                    FilledButton.icon(
+                      onPressed: _loading ? null : () => _grantOrRevokeEmergencyConsent(grant: true),
+                      style: FilledButton.styleFrom(backgroundColor: colors.blue),
+                      icon: const ExcludeSemantics(child: Icon(Icons.share_rounded)),
+                      label: const Text('Share Twin with Lead'),
+                    ),
+                    if (_consentGrantId != null)
+                      OutlinedButton.icon(
+                        onPressed: _loading ? null : () => _grantOrRevokeEmergencyConsent(grant: false),
+                        icon: ExcludeSemantics(child: Icon(Icons.block, color: colors.dangerDark)),
+                        label: const Text('Revoke Immediately'),
                       ),
-                      const SizedBox(height: 10),
-                      Text('Case ID: ${snap.caseId}', style: Theme.of(context).textTheme.bodySmall),
-                      if (snap.dispatchId != null)
-                        Text(
-                          'Dispatch ID: ${snap.dispatchId} · Annotation Rev: ${snap.latestAnnotationRev ?? 0}',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: <Widget>[
-                          FilledButton.icon(
-                            onPressed: _loading ? null : _refreshCaseSnapshot,
-                            icon: const ExcludeSemantics(child: Icon(Icons.refresh)),
-                            label: const Text('Refresh Status'),
-                          ),
-                          FilledButton.icon(
-                            onPressed: _loading ? null : () => _grantOrRevokeEmergencyConsent(grant: true),
-                            icon: const ExcludeSemantics(child: Icon(Icons.share)),
-                            label: const Text('Share Twin with Lead'),
-                          ),
-                          if (_consentGrantId != null)
-                            OutlinedButton.icon(
-                              onPressed: _loading ? null : () => _grantOrRevokeEmergencyConsent(grant: false),
-                              icon: ExcludeSemantics(child: Icon(Icons.block, color: colors.dangerDark)),
-                              label: const Text('Revoke Immediately'),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
+                  ],
                 ),
               ],
             ),
@@ -801,78 +919,183 @@ class _SosScreenState extends State<SosScreen> {
   }
 
   Widget _buildPublicCard(AarogyaSemanticColors colors) {
-    return SectionCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          SectionHeading('Public Rotating Emergency QR Card', style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 6),
-          Text(
-            'Exposes ONLY patient-selected blood group, severe allergies, high-alert meds, implants & ICE masked contacts — never clinical documents.',
-            style: Theme.of(context).textTheme.bodySmall,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        SectionHeading('Public Rotating Emergency Medical ID', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 4),
+        Text(
+          'Exposes ONLY patient-selected blood group, severe allergies, high-alert meds & ICE contacts — never clinical documents.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _qrTokenCtrl,
+          autofillHints: const <String>[AutofillHints.oneTimeCode],
+          textInputAction: TextInputAction.done,
+          decoration: const InputDecoration(
+            labelText: 'Rotating QR Token',
+            hintText: 'Mint new token or paste existing token',
           ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: _qrTokenCtrl,
-            autofillHints: const <String>[AutofillHints.oneTimeCode],
-            textInputAction: TextInputAction.done,
-            decoration: const InputDecoration(
-              labelText: 'Rotating QR Token',
-              hintText: 'Generate or paste rotating token',
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: <Widget>[
+            FilledButton.icon(
+              key: const Key('qr_generate_btn'),
+              onPressed: _loading ? null : _generatePublicCard,
+              icon: const ExcludeSemantics(child: Icon(Icons.qr_code_2)),
+              label: const Text('Mint & Seal Card'),
             ),
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: <Widget>[
-              FilledButton.icon(
-                key: const Key('qr_generate_btn'),
-                onPressed: _loading ? null : _generatePublicCard,
-                icon: const ExcludeSemantics(child: Icon(Icons.qr_code_2)),
-                label: const Text('Mint & Seal Card'),
-              ),
-              OutlinedButton.icon(
-                onPressed: _loading ? null : () => _lookupPublicCard(_qrTokenCtrl.text),
-                icon: const ExcludeSemantics(child: Icon(Icons.search)),
-                label: const Text('Read Card'),
-              ),
-            ],
-          ),
-          if (_publicCard != null) ...<Widget>[
-            const SizedBox(height: 14),
-            Semantics(
-              liveRegion: true,
-              container: true,
-              child: SectionCard(
-                tintColor: colors.dangerSoft,
-                borderColor: colors.dangerDark,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    StatusPill(
-                      label: 'Verified Emergency Card',
-                      icon: Icons.verified_user_outlined,
-                      background: Colors.white,
-                      foreground: colors.dangerDark,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Blood Group: ${_publicCard!.bloodGroup ?? "Unspecified"}',
-                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
-                    ),
-                    const SizedBox(height: 6),
-                    Text('Severe Allergies: ${_publicCard!.severeAllergies.join(", ")}'),
-                    Text('High-Alert Meds: ${_publicCard!.highAlertMeds.join(", ")}'),
-                    Text(
-                      'Last Verified: ${_formatReadableIso(_publicCard!.lastVerifiedAt)}',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
-                ),
-              ),
+            OutlinedButton.icon(
+              onPressed: _loading ? null : () => _lookupPublicCard(_qrTokenCtrl.text),
+              icon: const ExcludeSemantics(child: Icon(Icons.search)),
+              label: const Text('Read Card'),
             ),
           ],
+        ),
+        if (_publicCard != null) ...<Widget>[
+          const SizedBox(height: 14),
+          Semantics(
+            liveRegion: true,
+            container: true,
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(22),
+                gradient: LinearGradient(
+                  colors: <Color>[colors.dangerSoft, Colors.white],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                border: Border.all(color: colors.dangerDark, width: 1.5),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: <Widget>[
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: colors.dangerDark,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          'BLOOD GROUP: ${_publicCard!.bloodGroup ?? "?"}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 15,
+                          ),
+                        ),
+                      ),
+                      StatusPill(
+                        label: 'AES-256-GCM Sealed',
+                        icon: Icons.verified_user_rounded,
+                        background: Colors.white,
+                        foreground: colors.successDark,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  const Text('Severe Allergies', style: TextStyle(fontWeight: FontWeight.w800)),
+                  Text(_publicCard!.severeAllergies.join(', ')),
+                  const SizedBox(height: 8),
+                  const Text('High-Alert Medications', style: TextStyle(fontWeight: FontWeight.w800)),
+                  Text(_publicCard!.highAlertMeds.join(', ')),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Last Verified: ${_formatReadableIso(_publicCard!.lastVerifiedAt)}',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _TimelineStepRow extends StatelessWidget {
+  const _TimelineStepRow({
+    required this.stepNumber,
+    required this.title,
+    required this.subtitle,
+    required this.completed,
+    required this.active,
+    required this.color,
+    this.isLast = false,
+  });
+
+  final String stepNumber;
+  final String title;
+  final String subtitle;
+  final bool completed;
+  final bool active;
+  final Color color;
+  final bool isLast;
+
+  @override
+  Widget build(BuildContext context) {
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          SizedBox(
+            width: 32,
+            child: Column(
+              children: <Widget>[
+                Container(
+                  width: 26,
+                  height: 26,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: (completed || active) ? color : const Color(0xFFE2E8F0),
+                  ),
+                  child: Center(
+                    child: completed
+                        ? const Icon(Icons.check, size: 15, color: Colors.white)
+                        : active
+                            ? const LivePulseDot(color: Colors.white, size: 6)
+                            : Text(
+                                stepNumber,
+                                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
+                              ),
+                  ),
+                ),
+                if (!isLast)
+                  Expanded(
+                    child: Container(
+                      width: 2,
+                      color: completed ? color : const Color(0xFFE2E8F0),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(bottom: isLast ? 0 : 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5)),
+                  const SizedBox(height: 2),
+                  Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );

@@ -21,6 +21,7 @@ class _DiagnosticsOpsSectionState extends State<DiagnosticsOpsSection> {
   final TextEditingController _loincCtrl = TextEditingController(text: '4548-4');
   final TextEditingController _valCtrl = TextEditingController(text: '6.8');
   bool _loading = false;
+  bool _scannerOnline = true;
   String? _statusMsg;
   String? _errorText;
   List<Map<String, dynamic>> _offers = <Map<String, dynamic>>[];
@@ -166,9 +167,33 @@ class _DiagnosticsOpsSectionState extends State<DiagnosticsOpsSection> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              SectionHeading(
-                'Signing Pathologist: LOINC / UCUM Result Publisher',
-                style: Theme.of(context).textTheme.titleMedium,
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: <Widget>[
+                  SectionHeading(
+                    'Diagnostics Asset Health & LOINC / UCUM Publisher',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  StatusPill(
+                    label: _scannerOnline ? 'PET_CT / MRI_3T ONLINE' : 'SCANNER OFFLINE (EXCLUDED)',
+                    icon: _scannerOnline ? Icons.sensors : Icons.sensors_off,
+                    background: _scannerOnline ? colors.successSoft : colors.dangerSoft,
+                    foreground: _scannerOnline ? colors.successDark : colors.dangerDark,
+                  ),
+                ],
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _scannerOnline,
+                onChanged: (v) => setState(() {
+                  _scannerOnline = v;
+                  _statusMsg = v
+                      ? 'Scanner assets online: eligible for Diagnostics Matcher ranking.'
+                      : 'Asset offline: matcher excludes this site until serviceable.';
+                }),
+                title: const Text('NABL Scoped Scanner Serviceability (INV-04 / AC-11)'),
               ),
               const SizedBox(height: 8),
               LayoutBuilder(

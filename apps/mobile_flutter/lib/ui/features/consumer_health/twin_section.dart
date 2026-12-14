@@ -174,16 +174,33 @@ class _TwinSectionState extends State<TwinSection> {
               child: SectionCard(
                 tintColor: colors.amberSoft,
                 borderColor: colors.amberBorder,
-                child: Row(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    ExcludeSemantics(child: Icon(Icons.warning_amber_rounded, color: colors.amber)),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'AMBER REVIEW GATE (INV-07): ${amberFacts.length} extracted item(s) have confidence < 0.85, ambiguous decimals, or unmapped NFI-2026 salts and cannot activate pillbox/orders until corrected.',
-                        style: TextStyle(color: colors.amber, fontWeight: FontWeight.w700),
-                      ),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: <Widget>[
+                        StatusPill(
+                          label: 'AMBER_REVIEW Safety Gate (${amberFacts.length})',
+                          icon: Icons.warning_amber_rounded,
+                          background: Colors.white,
+                          foreground: colors.amberDark,
+                        ),
+                        Text(
+                          'Human verification required',
+                          style: TextStyle(
+                            color: colors.amberDark,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Confidence < 0.85, ambiguous decimals, or unmapped NFI-2026 salts are blocked from activating pillbox schedules or orders until reviewed.',
+                      style: TextStyle(color: colors.amberDark, fontWeight: FontWeight.w700),
                     ),
                   ],
                 ),
@@ -283,10 +300,21 @@ class _TwinSectionState extends State<TwinSection> {
           child: Column(
             children: _facts.map((f) {
               final isAmber = f.reviewStatus == 'AMBER_REVIEW';
+              final (evFg, evBg) = switch (f.evidenceKind) {
+                'DOCUMENT_BOX' => (colors.brandDark, colors.brandSoft),
+                'SIGNED_RESOURCE' => (colors.successDark, colors.successSoft),
+                _ => (colors.purple, colors.purpleSoft),
+              };
+              final parsedConf = f.confidence != null
+                  ? double.tryParse(f.confidence.toString())
+                  : null;
+              final confPct = parsedConf != null
+                  ? '${(parsedConf * 100).round()}% conf'
+                  : (f.confidence != null ? '${f.confidence} conf' : 'Verified');
               return Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: SectionCard(
-                  tintColor: isAmber ? colors.amberSoft : Theme.of(context).colorScheme.surface,
+                  tintColor: isAmber ? colors.amberSoft : Colors.white,
                   borderColor: isAmber ? colors.amberBorder : null,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -299,21 +327,37 @@ class _TwinSectionState extends State<TwinSection> {
                             label: f.reviewStatus,
                             icon: isAmber ? Icons.warning_amber : Icons.verified,
                             background: isAmber ? Colors.white : colors.successSoft,
-                            foreground: isAmber ? colors.amber : colors.success,
+                            foreground: isAmber ? colors.amberDark : colors.successDark,
+                          ),
+                          ActionChip(
+                            avatar: ExcludeSemantics(child: Icon(Icons.fingerprint, size: 16, color: evFg)),
+                            backgroundColor: evBg,
+                            side: BorderSide(color: evFg.withValues(alpha: 0.3)),
+                            label: Text(
+                              f.evidenceKind,
+                              style: TextStyle(color: evFg, fontWeight: FontWeight.w800, fontSize: 12),
+                            ),
+                            onPressed: () => _openProvenanceSheet(f),
                           ),
                           StatusPill(
-                            label: f.evidenceKind,
-                            icon: Icons.fingerprint,
-                            background: colors.blueSoft,
-                            foreground: colors.blue,
+                            label: confPct,
+                            icon: Icons.analytics_outlined,
+                            background: colors.bgSubtle,
+                            foreground: colors.brandDark,
+                          ),
+                          StatusPill(
+                            label: f.normalizedCode ?? 'UNMAPPED SALT',
+                            icon: Icons.medication_liquid,
+                            background: f.normalizedCode == null ? colors.dangerSoft : colors.blueSoft,
+                            foreground: f.normalizedCode == null ? colors.dangerDark : colors.blue,
                           ),
                         ],
                       ),
                       const SizedBox(height: 8),
-                      Text(f.verbatimText, style: const TextStyle(fontWeight: FontWeight.w800)),
+                      Text(f.verbatimText, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5)),
                       const SizedBox(height: 4),
                       Text(
-                        'Code: ${f.normalizedCode ?? "UNMAPPED"} · Value: ${f.normalizedValue ?? "-"} ${f.ucumUnit ?? ""} · Confidence: ${f.confidence ?? "-"}',
+                        'Normalized: ${f.normalizedCode ?? "UNMAPPED"} · Value: ${f.normalizedValue ?? "-"} ${f.ucumUnit ?? ""}',
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                       const SizedBox(height: 10),

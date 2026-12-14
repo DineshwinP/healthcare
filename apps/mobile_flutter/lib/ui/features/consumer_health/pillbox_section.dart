@@ -291,10 +291,25 @@ class _PillboxSectionState extends State<PillboxSection> {
     return DateFormat('dd MMM yyyy, HH:mm').format(dt.toLocal());
   }
 
+  String _mealWindowFor(DoseOccurrence occ) {
+    final dt = DateTime.tryParse(occ.scheduledAt)?.toLocal();
+    if (dt == null) return 'Scheduled Window';
+    final h = dt.hour;
+    if (h < 12) return 'Morning';
+    if (h < 17) return 'Afternoon';
+    if (h < 21) return 'Evening';
+    return 'Night';
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = AarogyaSemanticColors.of(context);
     final forecast = _refillForecast != null ? asJsonMap(_refillForecast!['forecast']) : null;
+    final forecastStatus = forecast?['status']?.toString() ?? 'OK';
+    final needsCount = forecastStatus == 'COUNT_REQUIRED' ||
+        (forecast != null &&
+            (asInt(forecast['conservativeUnits'], fallback: 0) < 0 ||
+                forecast['optimisticDaysRemaining'] == null));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -357,7 +372,7 @@ class _PillboxSectionState extends State<PillboxSection> {
                       label: '${_queuedOffline.length} Queued Offline',
                       icon: Icons.cloud_upload,
                       background: colors.amberSoft,
-                      foreground: colors.amber,
+                      foreground: colors.amberDark,
                     ),
                 ],
               ),
@@ -369,12 +384,27 @@ class _PillboxSectionState extends State<PillboxSection> {
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: SectionCard(
+              tintColor: needsCount ? colors.amberSoft : Colors.white,
+              borderColor: needsCount ? colors.amberBorder : null,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  SectionHeading(
-                    'Refill Runway Ledger (${forecast["status"]})',
-                    style: Theme.of(context).textTheme.titleMedium,
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: <Widget>[
+                      SectionHeading(
+                        'Refill Runway Ledger',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      StatusPill(
+                        label: needsCount ? 'COUNT_REQUIRED' : forecastStatus,
+                        icon: needsCount ? Icons.inventory_2_outlined : Icons.verified_outlined,
+                        background: needsCount ? Colors.white : colors.successSoft,
+                        foreground: needsCount ? colors.amberDark : colors.successDark,
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 6),
                   Text(
@@ -413,7 +443,7 @@ class _PillboxSectionState extends State<PillboxSection> {
               ),
             ),
           ),
-        const SectionHeading('Daily Dose Schedule'),
+        const SectionHeading('Morning · Afternoon · Evening · Night Dose Schedule'),
         const SizedBox(height: 8),
         StateBoundary(
           isLoading: _loading,
@@ -426,11 +456,12 @@ class _PillboxSectionState extends State<PillboxSection> {
             children: _occurrences.map((occ) {
               final taken = occ.status == 'TAKEN';
               final snoozeDisabled = taken || !widget.controller.isOnline || occ.snoozeCount >= 2;
+              final windowLabel = _mealWindowFor(occ);
               return Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: SectionCard(
-                  tintColor: taken ? colors.successSoft : Theme.of(context).colorScheme.surface,
-                  borderColor: taken ? colors.success : null,
+                  tintColor: taken ? colors.successSoft : Colors.white,
+                  borderColor: taken ? colors.successDark : null,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
@@ -439,17 +470,24 @@ class _PillboxSectionState extends State<PillboxSection> {
                         runSpacing: 6,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: <Widget>[
-                          Text(
-                            '${occ.brandName} · ${occ.strength}',
-                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                          StatusPill(
+                            label: windowLabel,
+                            icon: Icons.wb_sunny_outlined,
+                            background: colors.blueSoft,
+                            foreground: colors.blue,
                           ),
                           StatusPill(
                             label: occ.status,
                             icon: taken ? Icons.check_circle : Icons.schedule,
                             background: taken ? Colors.white : colors.amberSoft,
-                            foreground: taken ? colors.success : colors.amber,
+                            foreground: taken ? colors.successDark : colors.amberDark,
                           ),
                         ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        '${occ.brandName} · ${occ.strength}',
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5),
                       ),
                       const SizedBox(height: 4),
                       Text(
@@ -466,7 +504,7 @@ class _PillboxSectionState extends State<PillboxSection> {
                             child: FilledButton.icon(
                               onPressed: taken ? null : () => _confirmDose(occ),
                               icon: const ExcludeSemantics(child: Icon(Icons.check)),
-                              label: Text(taken ? 'Taken' : 'Confirm Taken'),
+                              label: Text(taken ? 'Taken' : 'Take Dose'),
                             ),
                           ),
                           Semantics(

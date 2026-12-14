@@ -264,16 +264,32 @@ class _TelemedVoiceSectionState extends State<TelemedVoiceSection> {
         ),
         const SizedBox(height: 12),
         SectionCard(
+          tintColor: colors.purpleSoft,
+          borderColor: colors.purple.withValues(alpha: 0.35),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              SectionHeading(
-                '9-Language In-App Voice Action Assistant (FR-AI-VOICE-01)',
-                style: Theme.of(context).textTheme.titleMedium,
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: <Widget>[
+                  LivePulseDot(color: colors.dangerDark, size: 10),
+                  SectionHeading(
+                    '9-Language Voice Concierge',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  StatusPill(
+                    label: widget.controller.localeCode.toUpperCase(),
+                    icon: Icons.translate_rounded,
+                    background: Colors.white,
+                    foreground: colors.purple,
+                  ),
+                ],
               ),
               const SizedBox(height: 6),
               Text(
-                'Locale: ${widget.controller.localeCode.toUpperCase()} · Produces editable transcript + explicit confirmation modal (no silent side effects).',
+                'Edit transcript below before confirming — amount, recipient & expiry require explicit review modal approval.',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: 10),
@@ -287,7 +303,7 @@ class _TelemedVoiceSectionState extends State<TelemedVoiceSection> {
               DropdownButtonFormField<String>(
                 isExpanded: true,
                 initialValue: _selectedAction,
-                decoration: const InputDecoration(labelText: 'Fallback Action Intent'),
+                decoration: const InputDecoration(labelText: 'Action Intent'),
                 items: const <DropdownMenuItem<String>>[
                   DropdownMenuItem(value: 'MARK_DOSE_TAKEN', child: Text('MARK_DOSE_TAKEN')),
                   DropdownMenuItem(value: 'BOOK_LAB', child: Text('BOOK_LAB')),
@@ -301,7 +317,8 @@ class _TelemedVoiceSectionState extends State<TelemedVoiceSection> {
               const SizedBox(height: 10),
               FilledButton.icon(
                 onPressed: _loading ? null : _planVoiceAction,
-                icon: const ExcludeSemantics(child: Icon(Icons.mic)),
+                style: FilledButton.styleFrom(backgroundColor: colors.purple),
+                icon: const ExcludeSemantics(child: Icon(Icons.mic_rounded)),
                 label: const Text('Plan & Confirm Voice Action'),
               ),
               if (_voicePlan != null) ...<Widget>[

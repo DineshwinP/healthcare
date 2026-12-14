@@ -21,6 +21,10 @@ dependencies:
   cryptography: any
   uuid: any
   url_launcher: any
+  flutter_map: any
+  latlong2: any
+  geolocator: any
+  geocoding: any
 
 dev_dependencies:
   flutter_test:

@@ -6,6 +6,7 @@ import '../../../domain/models/core_models.dart';
 import '../../../domain/models/pilot_constants.dart';
 import '../../core/state/app_controller.dart';
 import '../../core/theme/aarogya_theme.dart';
+import '../../core/widgets/aarogya_map_view.dart';
 import '../../core/widgets/shared_widgets.dart';
 
 class MarketplaceSection extends StatefulWidget {
@@ -25,6 +26,8 @@ class _MarketplaceSectionState extends State<MarketplaceSection> {
   String? _statusNote;
   String? _errorText;
   List<PharmacyStockItem> _stock = <PharmacyStockItem>[];
+  final Map<String, int> _qtyByItem = <String, int>{};
+  int _quotedItemCount = 1;
   Map<String, dynamic>? _activeQuote;
   DateTime? _quoteExpiresAtUtc;
   Duration? _quoteRemaining;
@@ -119,6 +122,9 @@ class _MarketplaceSectionState extends State<MarketplaceSection> {
       _errorText = null;
     });
     try {
+      final qty = loose
+          ? 3
+          : ((_qtyByItem[item.inventoryItemId] ?? 1) * item.unitsPerPack);
       final res = await widget.controller.apiClient.requestJson(
         ApiTarget.core,
         '/v2/quotes',
@@ -132,13 +138,14 @@ class _MarketplaceSectionState extends State<MarketplaceSection> {
           'lines': <Map<String, dynamic>>[
             <String, dynamic>{
               'inventory_item_id': item.inventoryItemId,
-              'qty_units': loose ? 3 : item.unitsPerPack,
+              'qty_units': qty,
               'loose_requested': loose,
             },
           ],
         },
       );
       setState(() {
+        _quotedItemCount = loose ? 1 : (_qtyByItem[item.inventoryItemId] ?? 1);
         _activeQuote = res;
         _statusNote = '10-minute checkout quote locked (${formatPaiseInr(res["total_minor"])}).';
       });
@@ -280,6 +287,9 @@ class _MarketplaceSectionState extends State<MarketplaceSection> {
   Widget build(BuildContext context) {
     final colors = AarogyaSemanticColors.of(context);
     final offline = !widget.controller.isOnline;
+    final storeSites = buildNearbyCorridorPins(widget.controller.locationState)
+        .where((p) => p.kind == MapFacilityKind.pharmacy || p.kind == MapFacilityKind.lab)
+        .toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -297,7 +307,7 @@ class _MarketplaceSectionState extends State<MarketplaceSection> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'OFFLINE COMMERCE BLOCKED: Quote locks, stock holds & payment confirmations require live network verification.',
+                      'OFFLINE COMMERCE BLOCKED · Offline: Checkout paused for safety. Quote locks & stock holds require live network verification.',
                       style: TextStyle(color: colors.dangerDark, fontWeight: FontWeight.w800),
                     ),
                   ),
@@ -311,6 +321,63 @@ class _MarketplaceSectionState extends State<MarketplaceSection> {
           controller: widget.controller,
           roleLabel: 'Patient / Caregiver',
           phone: '+919848000001',
+        ),
+        const SizedBox(height: 12),
+        const SectionHeading('Nearby Verified Pharmacies & NABL Labs'),
+        const SizedBox(height: 8),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: storeSites.map((site) {
+              final isLab = site.kind == MapFacilityKind.lab;
+              return Container(
+                width: 245,
+                margin: const EdgeInsets.only(right: 10),
+                child: SectionCard(
+                  padding: const EdgeInsets.all(12),
+                  tintColor: isLab ? colors.purpleSoft : colors.successSoft,
+                  borderColor: (isLab ? colors.purple : colors.successDark).withValues(alpha: 0.35),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: <Widget>[
+                          StatusPill(
+                            label: site.etaText,
+                            icon: Icons.directions_bike_rounded,
+                            background: Colors.white,
+                            foreground: isLab ? colors.purple : colors.successDark,
+                          ),
+                          StatusPill(
+                            label: isLab ? 'NABL Lab' : '24x7 Rx',
+                            icon: isLab ? Icons.biotech : Icons.local_pharmacy,
+                            background: Colors.white,
+                            foreground: isLab ? colors.purple : colors.successDark,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        site.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        site.subtitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
         ),
         const SizedBox(height: 12),
         if (_statusNote != null)
@@ -348,7 +415,7 @@ class _MarketplaceSectionState extends State<MarketplaceSection> {
               child: const SizedBox.shrink(),
             ),
           ),
-        // 1. Pharmacy Fulfillment
+        // 1. Swiggy Instamart-Style Pharmacy Fulfillment + Sticky Quote Cart Bar
         SectionCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -386,102 +453,137 @@ class _MarketplaceSectionState extends State<MarketplaceSection> {
               ),
               const SizedBox(height: 10),
               ..._stock.map((item) {
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  color: colors.bgSubtle,
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text('${item.brandName} · ${item.strength}',
-                            style: const TextStyle(fontWeight: FontWeight.w800)),
-                        Text(
-                          'Sale ${formatPaiseInr(item.salePriceMinor)} vs MRP ${formatPaiseInr(item.mrpMinor)}'
-                          '${item.janAushadhiPriceMinor != null ? " · Jan Aushadhi ${formatPaiseInr(item.janAushadhiPriceMinor)}" : ""}',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                        Text(
-                          'Available: ${item.availableUnits} · Batch ${item.batchNo} · ${item.isStaleFeed ? "STALE: Call to Confirm" : "Live Stock"}',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 6,
-                          children: <Widget>[
+                final packCount = _qtyByItem[item.inventoryItemId] ?? 1;
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: colors.bgSubtle,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: colors.border),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: <Widget>[
+                          StatusPill(
+                            label: 'NFI ${item.nfiSaltCode}',
+                            icon: Icons.verified_outlined,
+                            background: Colors.white,
+                            foreground: colors.brandDark,
+                          ),
+                          StatusPill(
+                            label: item.isStaleFeed ? 'STALE: Call to Confirm' : 'Live Stock (${item.availableUnits})',
+                            icon: item.isStaleFeed ? Icons.schedule : Icons.inventory_2_outlined,
+                            background: item.isStaleFeed ? colors.amberSoft : colors.successSoft,
+                            foreground: item.isStaleFeed ? colors.amberDark : colors.successDark,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        '${item.brandName} · ${item.strength}',
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Sale ${formatPaiseInr(item.salePriceMinor)} · MRP ${formatPaiseInr(item.mrpMinor)}'
+                        '${item.janAushadhiPriceMinor != null ? " · Jan Aushadhi ${formatPaiseInr(item.janAushadhiPriceMinor)}" : ""}',
+                        style: TextStyle(color: colors.successDark, fontWeight: FontWeight.w700),
+                      ),
+                      Text(
+                        'Batch ${item.batchNo} · ${item.unitsPerPack} tabs/pack',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: <Widget>[
+                          Container(
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: colors.borderStrong),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                IconButton(
+                                  tooltip: 'Decrease pack quantity for ${item.brandName}',
+                                  onPressed: packCount > 1
+                                      ? () => setState(() => _qtyByItem[item.inventoryItemId] = packCount - 1)
+                                      : null,
+                                  icon: const Icon(Icons.remove, size: 18),
+                                ),
+                                Text(
+                                  '$packCount pack',
+                                  style: const TextStyle(fontWeight: FontWeight.w800),
+                                ),
+                                IconButton(
+                                  tooltip: 'Increase pack quantity for ${item.brandName}',
+                                  onPressed: packCount < 5
+                                      ? () => setState(() => _qtyByItem[item.inventoryItemId] = packCount + 1)
+                                      : null,
+                                  icon: const Icon(Icons.add, size: 18),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Semantics(
+                            hint: 'Add $packCount pack of ${item.brandName} and lock 10-minute quote',
+                            child: FilledButton.icon(
+                              onPressed: offline || _loading || !item.isSellable
+                                  ? null
+                                  : () => _lock10MinQuote(item),
+                              icon: const ExcludeSemantics(child: Icon(Icons.add_shopping_cart)),
+                              label: const Text('Add & Lock 10m Quote'),
+                            ),
+                          ),
+                          if (item.looseSaleAllowed)
                             Semantics(
-                              hint: 'Lock 10-minute pack quote for ${item.brandName}',
-                              child: FilledButton(
+                              hint: 'Lock 10-minute loose quote for 3 tablets of ${item.brandName}',
+                              child: OutlinedButton(
                                 onPressed: offline || _loading || !item.isSellable
                                     ? null
-                                    : () => _lock10MinQuote(item),
-                                child: const Text('Lock 10m Pack Quote'),
+                                    : () => _lock10MinQuote(item, loose: true),
+                                child: const Text('3 Loose Tabs'),
                               ),
                             ),
-                            if (item.looseSaleAllowed)
-                              Semantics(
-                                hint: 'Lock 10-minute loose quote for 3 tablets of ${item.brandName}',
-                                child: OutlinedButton(
-                                  onPressed: offline || _loading || !item.isSellable
-                                      ? null
-                                      : () => _lock10MinQuote(item, loose: true),
-                                  child: const Text('Lock Loose (3 tabs)'),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ],
-                    ),
+                        ],
+                      ),
+                    ],
                   ),
                 );
               }),
               if (_activeQuote != null) ...<Widget>[
-                const Divider(),
-                Semantics(
-                  liveRegion: true,
-                  container: true,
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: <Widget>[
-                      StatusPill(
-                        label: _formatQuoteCountdown(
-                          _quoteRemaining,
-                          _activeQuote!['expires_at']?.toString(),
-                        ),
-                        icon: Icons.timer_outlined,
-                        background: (_quoteRemaining ?? const Duration(minutes: 1)) <= Duration.zero
-                            ? colors.dangerSoft
-                            : colors.amberSoft,
-                        foreground: (_quoteRemaining ?? const Duration(minutes: 1)) <= Duration.zero
-                            ? colors.dangerDark
-                            : colors.amber,
-                      ),
-                      Text(
-                        'Total: ${formatPaiseInr(_activeQuote!["total_minor"])} · Base ${formatPaiseInr(_activeQuote!["base_minor"])} + Tax ${formatPaiseInr(_activeQuote!["tax_minor"])}',
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                    ],
+                const SizedBox(height: 10),
+                StickyBottomCartBar(
+                  itemCount: _quotedItemCount,
+                  totalLabel: formatPaiseInr(_activeQuote!['total_minor']),
+                  countdownLabel: _formatQuoteCountdown(
+                    _quoteRemaining,
+                    _activeQuote!['expires_at']?.toString(),
                   ),
-                ),
-                const SizedBox(height: 8),
-                FilledButton.icon(
-                  onPressed: offline || _loading || (_quoteRemaining != null && _quoteRemaining! <= Duration.zero)
-                      ? null
-                      : _commitOrder,
-                  icon: const ExcludeSemantics(child: Icon(Icons.payment)),
-                  label: const Text('Commit Order (Hosted UPI)'),
+                  ctaLabel: 'Checkout (Hosted UPI)',
+                  disabled: offline ||
+                      _loading ||
+                      (_quoteRemaining != null && _quoteRemaining! <= Duration.zero),
+                  onCheckout: _commitOrder,
                 ),
               ],
               if (_activeOrder != null) ...<Widget>[
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 Semantics(
                   liveRegion: true,
                   child: Text(
                     'Order ${_activeOrder!["order_id"]} · Payment Intent ${_activeOrder!["payment_intent_id"]}',
-                    style: TextStyle(color: colors.success, fontWeight: FontWeight.w700),
+                    style: TextStyle(color: colors.successDark, fontWeight: FontWeight.w700),
                   ),
                 ),
               ],
@@ -512,6 +614,7 @@ class _MarketplaceSectionState extends State<MarketplaceSection> {
               ),
               FilledButton.icon(
                 onPressed: offline || _loading ? null : _matchDiagnostics,
+                style: FilledButton.styleFrom(backgroundColor: colors.purple),
                 icon: const ExcludeSemantics(child: Icon(Icons.biotech)),
                 label: const Text('Find Valid NABL Labs & 2-Site Plans'),
               ),
@@ -519,11 +622,11 @@ class _MarketplaceSectionState extends State<MarketplaceSection> {
                 const SizedBox(height: 10),
                 Text(
                   'Uncovered Rare Tests: ${asStringList(_diagMatch!["uncovered_loinc_codes"]).isEmpty ? "None" : asStringList(_diagMatch!["uncovered_loinc_codes"]).join(", ")}',
-                  style: TextStyle(fontWeight: FontWeight.w700, color: colors.amber),
+                  style: TextStyle(fontWeight: FontWeight.w700, color: colors.amberDark),
                 ),
                 ...asJsonMapList(_diagMatch!['single_site_plans']).map(
                   (p) => ListTile(
-                    leading: ExcludeSemantics(child: Icon(Icons.verified, color: colors.success)),
+                    leading: ExcludeSemantics(child: Icon(Icons.verified, color: colors.successDark)),
                     title: Text('${p['facility_name']} (${p['distance_m']}m)'),
                     subtitle: Text('Total ${formatPaiseInr(p['total_price_minor'])} · Accredited match: ${p['valid_accredited_count']}'),
                   ),

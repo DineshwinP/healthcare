@@ -26,6 +26,11 @@ class _HospitalSectionState extends State<HospitalSection> {
       TextEditingController(text: 'Contracted ICU room tariff applied per payer schedule');
 
   bool _loading = false;
+  bool _adtFailoverQuarantined = false;
+  int _icuFree = 4;
+  int _hduFree = 6;
+  int _wardFree = 18;
+  int _ventReady = 3;
   String? _statusMsg;
   String? _errorText;
   String _selectedVehicleId = PilotIds.vehicleBls1;
@@ -369,11 +374,99 @@ class _HospitalSectionState extends State<HospitalSection> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              SectionHeading(
-                'H-SOS-02: Atomic SQL Bed Holds',
-                style: Theme.of(context).textTheme.titleMedium,
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: <Widget>[
+                  SectionHeading(
+                    'H-SOS-02: Atomic Bed Board & ADT Reconciliation',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  StatusPill(
+                    label: _adtFailoverQuarantined ? 'ADT Conflict Quarantined' : 'Beds Live',
+                    icon: _adtFailoverQuarantined ? Icons.warning_amber : Icons.verified_outlined,
+                    background: _adtFailoverQuarantined ? colors.dangerSoft : colors.successSoft,
+                    foreground: _adtFailoverQuarantined ? colors.dangerDark : colors.successDark,
+                  ),
+                ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: <({String code, int count, ValueChanged<int> onDelta, Color tint, Color fg})>[
+                  (
+                    code: 'ICU Beds',
+                    count: _icuFree,
+                    onDelta: (d) => setState(() => _icuFree = (_icuFree + d).clamp(0, 24)),
+                    tint: colors.dangerSoft,
+                    fg: colors.dangerDark,
+                  ),
+                  (
+                    code: 'HDU Beds',
+                    count: _hduFree,
+                    onDelta: (d) => setState(() => _hduFree = (_hduFree + d).clamp(0, 24)),
+                    tint: colors.blueSoft,
+                    fg: colors.blue,
+                  ),
+                  (
+                    code: 'General Ward',
+                    count: _wardFree,
+                    onDelta: (d) => setState(() => _wardFree = (_wardFree + d).clamp(0, 80)),
+                    tint: colors.successSoft,
+                    fg: colors.successDark,
+                  ),
+                  (
+                    code: 'Ventilator Ready',
+                    count: _ventReady,
+                    onDelta: (d) => setState(() => _ventReady = (_ventReady + d).clamp(0, 12)),
+                    tint: colors.purpleSoft,
+                    fg: colors.purple,
+                  ),
+                ].map((bed) {
+                  return Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: bed.tint,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: bed.fg.withValues(alpha: 0.25)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Text(
+                          '${bed.code}: ${bed.count}',
+                          style: TextStyle(fontWeight: FontWeight.w800, color: bed.fg),
+                        ),
+                        const SizedBox(width: 4),
+                        IconButton(
+                          tooltip: 'Decrease ${bed.code} available count',
+                          onPressed: () => bed.onDelta(-1),
+                          icon: const Icon(Icons.remove_circle_outline, size: 18),
+                        ),
+                        IconButton(
+                          tooltip: 'Increase ${bed.code} available count',
+                          onPressed: () => bed.onDelta(1),
+                          icon: const Icon(Icons.add_circle_outline, size: 18),
+                        ),
+                      ],
+                    ),
+                  );
+                }).toList(),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _adtFailoverQuarantined,
+                onChanged: (v) => setState(() {
+                  _adtFailoverQuarantined = v;
+                  _statusMsg = v
+                      ? 'ADT failover quarantine active: contested beds locked until admissions reconciliation.'
+                      : 'ADT sequence synchronized cleanly.';
+                }),
+                title: const Text('HMS ADT Conflict Quarantine Simulation'),
+              ),
               TextField(
                 controller: _bedIdCtrl,
                 textInputAction: TextInputAction.done,
@@ -381,7 +474,7 @@ class _HospitalSectionState extends State<HospitalSection> {
               ),
               const SizedBox(height: 10),
               FilledButton.icon(
-                onPressed: _loading ? null : _holdAtomicBed,
+                onPressed: _loading || _adtFailoverQuarantined ? null : _holdAtomicBed,
                 icon: const ExcludeSemantics(child: Icon(Icons.bed)),
                 label: const Text('Place 10-Min Atomic Bed Hold'),
               ),

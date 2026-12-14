@@ -223,24 +223,66 @@ class _FamilyConsentSectionState extends State<FamilyConsentSection> {
               ...widget.controller.members.map(
                 (m) {
                   final selected = m.id == widget.controller.activeMemberId;
-                  return ListTile(
-                    selected: selected,
-                    selectedTileColor: colors.brandSoft,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    leading: ExcludeSemantics(
-                      child: Icon(
-                        selected ? Icons.radio_button_checked : Icons.person_outline,
-                        color: selected ? colors.brandDark : null,
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: SectionCard(
+                      padding: const EdgeInsets.all(12),
+                      tintColor: selected ? colors.brandSoft : colors.bgSubtle,
+                      borderColor: selected ? colors.brandDark : null,
+                      onTap: () => widget.controller.switchMember(m.id),
+                      child: Row(
+                        children: <Widget>[
+                          ExcludeSemantics(
+                            child: CircleAvatar(
+                              radius: 20,
+                              backgroundColor: selected ? colors.brandDark : colors.blueSoft,
+                              child: Icon(
+                                m.isMinor ? Icons.child_care_rounded : Icons.person_outline_rounded,
+                                color: selected ? Colors.white : colors.blue,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 4,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: <Widget>[
+                                    Text(
+                                      '${m.fullName} (${m.relationship})',
+                                      style: const TextStyle(fontWeight: FontWeight.w800),
+                                    ),
+                                    if (selected)
+                                      StatusPill(
+                                        label: 'ACTIVE',
+                                        icon: Icons.check_circle,
+                                        background: Colors.white,
+                                        foreground: colors.brandDark,
+                                      ),
+                                    if (m.isMinor)
+                                      StatusPill(
+                                        label: 'Minor · Tracking Off',
+                                        icon: Icons.verified_user_rounded,
+                                        background: colors.successSoft,
+                                        foreground: colors.successDark,
+                                      ),
+                                  ],
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'DOB: ${m.dob} · TZ: ${m.careTimezone}',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    title: Text(
-                      '${m.fullName} (${m.relationship})',
-                      style: TextStyle(fontWeight: selected ? FontWeight.w800 : FontWeight.w600),
-                    ),
-                    subtitle: Text(
-                      'DOB: ${m.dob} · TZ: ${m.careTimezone} · TrackingDisabled: ${m.trackingDisabled}',
-                    ),
-                    onTap: () => widget.controller.switchMember(m.id),
                   );
                 },
               ),

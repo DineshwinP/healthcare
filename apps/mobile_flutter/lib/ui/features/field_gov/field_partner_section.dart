@@ -1,8 +1,11 @@
+import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../data/services/api_client.dart';
+import '../../../data/services/location_service.dart';
 import '../../../domain/models/core_models.dart';
 import '../../core/state/app_controller.dart';
 import '../../core/theme/aarogya_theme.dart';
+import '../../core/widgets/aarogya_map_view.dart';
 import '../../core/widgets/shared_widgets.dart';
 
 class FieldPartnerSection extends StatefulWidget {
@@ -230,7 +233,7 @@ class _FieldPartnerSectionState extends State<FieldPartnerSection> {
               child: const SizedBox.shrink(),
             ),
           ),
-        if (subRole == 'DRIVER' || subRole == 'PARAMEDIC')
+        if (subRole == 'DRIVER' || subRole == 'PARAMEDIC') ...<Widget>[
           SectionCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -241,7 +244,21 @@ class _FieldPartnerSectionState extends State<FieldPartnerSection> {
                       : 'PARAMEDIC Scoped Assignment, Card & Latest Signed Annotation',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
+                AarogyaMapView(
+                  height: 190,
+                  pickupLat: widget.controller.locationState.lat,
+                  pickupLon: widget.controller.locationState.lon,
+                  addressLabel: _assignment?['pickup_landmark']?.toString() ??
+                      widget.controller.locationState.addressLabel,
+                  pins: buildNearbyCorridorPins(widget.controller.locationState)
+                      .where((p) => p.kind == MapFacilityKind.hospitalEr)
+                      .toList(),
+                  routeDestination: const LatLng(17.3850, 78.4867),
+                  offlineMode: !widget.controller.isOnline,
+                  isGpsLive: widget.controller.locationState.status == LocationStatus.gpsLive,
+                ),
+                const SizedBox(height: 10),
                 TextField(
                   controller: _dispatchIdCtrl,
                   textInputAction: TextInputAction.done,
@@ -281,6 +298,8 @@ class _FieldPartnerSectionState extends State<FieldPartnerSection> {
               ],
             ),
           ),
+          const SizedBox(height: 12),
+        ],
         if (subRole == 'RN' || subRole == 'ATTENDANT' || subRole == 'NONE')
           SectionCard(
             child: Column(

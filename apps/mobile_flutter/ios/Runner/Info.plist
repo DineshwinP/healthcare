@@ -8,6 +8,8 @@
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
 	<string>AarogyaTwin</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Used during Emergency SOS and nearby pharmacy/lab search when GPS is permitted.</string>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>tel</string>

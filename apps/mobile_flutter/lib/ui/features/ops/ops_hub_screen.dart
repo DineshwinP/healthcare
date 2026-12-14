@@ -49,49 +49,101 @@ class _OpsHubScreenState extends State<OpsHubScreen> {
       listenable: widget.controller,
       builder: (context, _) {
         final colors = AarogyaSemanticColors.of(context);
+        final segments = <({String id, String label, IconData icon, Color accent, Color soft})>[
+          (
+            id: 'clinician',
+            label: 'Clinician',
+            icon: Icons.medical_services_rounded,
+            accent: colors.brandDark,
+            soft: colors.brandSoft,
+          ),
+          (
+            id: 'hospital',
+            label: 'Hospital ER',
+            icon: Icons.local_hospital_rounded,
+            accent: colors.blue,
+            soft: colors.blueSoft,
+          ),
+          (
+            id: 'pharmacy',
+            label: 'Pharmacy Ops',
+            icon: Icons.local_pharmacy_rounded,
+            accent: colors.successDark,
+            soft: colors.successSoft,
+          ),
+          (
+            id: 'diagnostics',
+            label: 'Lab Ops',
+            icon: Icons.biotech_rounded,
+            accent: colors.purple,
+            soft: colors.purpleSoft,
+          ),
+          (
+            id: 'payer',
+            label: 'Payer / TPA',
+            icon: Icons.receipt_long_rounded,
+            accent: colors.amberDark,
+            soft: colors.amberSoft,
+          ),
+        ];
+
         return ListView(
-      key: const Key('ops_scroll'),
-      padding: const EdgeInsets.all(16),
-      children: <Widget>[
-        WorkspaceHeroCard(
-          badge: 'INTERFACES 4–8 · PROVIDER, CLINICAL & PAYER B2B (MFA)',
-          title: 'Clinical, Hospital, Pharmacy, Lab & Payer Control Plane',
-          subtitle: 'Every institutional action enforces TOTP MFA, license validity, CAS locks & live consent audits.',
-          gradientColors: <Color>[colors.blue, colors.blue],
-        ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: const <({String id, String label, IconData icon})>[
-            (id: 'clinician', label: 'Clinician', icon: Icons.medical_services),
-            (id: 'hospital', label: 'Hospital', icon: Icons.local_hospital),
-            (id: 'pharmacy', label: 'Pharmacy Ops', icon: Icons.local_pharmacy),
-            (id: 'diagnostics', label: 'Lab Ops', icon: Icons.biotech),
-            (id: 'payer', label: 'Payer / TPA', icon: Icons.receipt_long),
-          ]
-              .map(
-                (item) => Semantics(
-                  label: '${item.label} section',
-                  selected: _tab == item.id,
-                  child: ChoiceChip(
-                    avatar: ExcludeSemantics(child: Icon(item.icon, size: 18)),
-                    label: Text(item.label),
-                    selected: _tab == item.id,
-                    onSelected: (_) => setState(() => _tab = item.id),
-                  ),
-                ),
-              )
-              .toList(),
-        ),
-        const SizedBox(height: 14),
-        if (_tab == 'clinician') ClinicianSection(controller: widget.controller),
-        if (_tab == 'hospital') HospitalSection(controller: widget.controller),
-        if (_tab == 'pharmacy') PharmacyOpsSection(controller: widget.controller),
-        if (_tab == 'diagnostics') DiagnosticsOpsSection(controller: widget.controller),
-        if (_tab == 'payer') PayerSection(controller: widget.controller),
-      ],
-    );
+          key: const Key('ops_scroll'),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          children: <Widget>[
+            WorkspaceHeroCard(
+              badge: 'PROVIDER & CLINICAL CONTROL PLANE (TOTP MFA)',
+              title: 'Clinical, Hospital, Pharmacy, Lab & Payer Ops',
+              subtitle: 'Role-scoped B2B execution enforcing TOTP MFA, CAS locks, license checks & live grant verification.',
+              gradientColors: <Color>[colors.blue, const Color(0xFF3730A3)],
+            ),
+            const SizedBox(height: 12),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: segments.map((item) {
+                  final selected = _tab == item.id;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Semantics(
+                      label: '${item.label} section',
+                      selected: selected,
+                      child: ChoiceChip(
+                        avatar: ExcludeSemantics(
+                          child: Icon(
+                            item.icon,
+                            size: 18,
+                            color: selected ? item.accent : AarogyaTokens.textSecondary,
+                          ),
+                        ),
+                        label: Text(
+                          item.label,
+                          style: TextStyle(
+                            color: selected ? item.accent : AarogyaTokens.textPrimary,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        selected: selected,
+                        selectedColor: item.soft,
+                        side: BorderSide(
+                          color: selected ? item.accent : colors.borderStrong,
+                          width: selected ? 1.6 : 1,
+                        ),
+                        onSelected: (_) => setState(() => _tab = item.id),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+            const SizedBox(height: 14),
+            if (_tab == 'clinician') ClinicianSection(controller: widget.controller),
+            if (_tab == 'hospital') HospitalSection(controller: widget.controller),
+            if (_tab == 'pharmacy') PharmacyOpsSection(controller: widget.controller),
+            if (_tab == 'diagnostics') DiagnosticsOpsSection(controller: widget.controller),
+            if (_tab == 'payer') PayerSection(controller: widget.controller),
+          ],
+        );
       },
     );
   }

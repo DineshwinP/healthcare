@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import '../../../data/services/api_client.dart';
+import '../../../data/services/location_service.dart';
 import '../../../data/services/offline_store.dart';
 import '../../../domain/models/core_models.dart';
 import '../../../domain/models/pilot_constants.dart';
@@ -9,11 +10,17 @@ class AppController extends ChangeNotifier {
   AppController({
     ApiClient? apiClient,
     OfflineStore? offlineStore,
+    LocationService? locationService,
   })  : apiClient = apiClient ?? ApiClient(),
-        offlineStore = offlineStore ?? OfflineStore();
+        offlineStore = offlineStore ?? OfflineStore(),
+        locationService = locationService ?? LocationService();
 
   final ApiClient apiClient;
   final OfflineStore offlineStore;
+  final LocationService locationService;
+
+  LocationState _locationState = LocationState.defaultFallback;
+  LocationState get locationState => _locationState;
 
   AuthSession? _session;
   AuthSession? get session => _session;
@@ -106,6 +113,39 @@ class AppController extends ChangeNotifier {
     if (_session != null && _session!.accessToken.isNotEmpty && isOnline) {
       unawaited(refreshFamilyMembers());
     }
+  }
+
+  Future<void> refreshGpsLocation() async {
+    final next = await locationService.detectCurrentLocation();
+    _locationState = next;
+    announce(
+      next.status == LocationStatus.gpsLive
+          ? 'Location updated to ${next.addressLabel}'
+          : 'Using corridor landmark: ${next.addressLabel}',
+    );
+  }
+
+  void selectManualLandmark({
+    required String label,
+    required double lat,
+    required double lon,
+  }) {
+    _locationState = LocationState(
+      lat: lat,
+      lon: lon,
+      accuracyM: 25,
+      addressLabel: label,
+      status: LocationStatus.manualLandmark,
+    );
+    announce('Selected pickup area $label');
+  }
+
+  void setPermissionDeniedFallback() {
+    _locationState = _locationState.copyWith(
+      addressLabel: 'Hyderabad Corridor (Desk Landmark)',
+      status: LocationStatus.permissionDenied,
+    );
+    announce('GPS denied; Desk Landmark mode active');
   }
 
   void announce(String message) {

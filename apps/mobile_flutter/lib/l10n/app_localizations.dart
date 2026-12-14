@@ -529,7 +529,7 @@ abstract class AppLocalizations {
   /// No description provided for @tabSos.
   ///
   /// In en, this message translates to:
-  /// **'SOS'**
+  /// **'SOS & Map'**
   String get tabSos;
 
   /// No description provided for @tabHealth.

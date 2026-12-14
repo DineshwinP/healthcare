@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
@@ -22,6 +23,7 @@ class _GovernanceSectionState extends State<GovernanceSection> {
   bool _loading = false;
   String? _statusMsg;
   String? _errorText;
+  Timer? _clockTimer;
   List<Map<String, dynamic>> _incidents = <Map<String, dynamic>>[];
   List<Map<String, dynamic>> _facilities = <Map<String, dynamic>>[];
   List<Map<String, dynamic>> _ictLogs = <Map<String, dynamic>>[];
@@ -29,6 +31,11 @@ class _GovernanceSectionState extends State<GovernanceSection> {
   @override
   void initState() {
     super.initState();
+    _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && _incidents.isNotEmpty) {
+        setState(() {});
+      }
+    });
     if (widget.controller.session != null) {
       _refresh();
     }
@@ -36,8 +43,20 @@ class _GovernanceSectionState extends State<GovernanceSection> {
 
   @override
   void dispose() {
+    _clockTimer?.cancel();
     _nomineeGrantCtrl.dispose();
     super.dispose();
+  }
+
+  String _formatBreachCountdown(Object? dueIso) {
+    final parsed = dueIso != null ? DateTime.tryParse(dueIso.toString())?.toUtc() : null;
+    if (parsed == null) return '-';
+    final diff = parsed.difference(DateTime.now().toUtc());
+    if (diff.isNegative) return 'OVERDUE';
+    final hours = diff.inHours;
+    final mins = (diff.inMinutes % 60).toString().padLeft(2, '0');
+    final secs = (diff.inSeconds % 60).toString().padLeft(2, '0');
+    return '${hours}h ${mins}m ${secs}s left';
   }
 
   Future<void> _refresh() async {
@@ -300,16 +319,50 @@ class _GovernanceSectionState extends State<GovernanceSection> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          Text(
-                            '${inc["severity"]} · $summaryCode · ${inc["status"]}',
-                            style: const TextStyle(fontWeight: FontWeight.w800),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: <Widget>[
+                              StatusPill(
+                                label: '${inc["severity"]} · $summaryCode',
+                                icon: Icons.security_rounded,
+                                background: Colors.white,
+                                foreground: colors.dangerDark,
+                              ),
+                              StatusPill(
+                                label: inc['status']?.toString() ?? 'OPEN',
+                                icon: Icons.timelapse_rounded,
+                                background: Colors.white,
+                                foreground: colors.amberDark,
+                              ),
+                            ],
                           ),
-                          Text(
-                            '6h CERT-In: ${inc["cert_in_receipt_ref"] ?? "PENDING (Due $certInDue)"}',
-                            style: Theme.of(context).textTheme.bodySmall,
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: <Widget>[
+                              StatusPill(
+                                label: inc['cert_in_receipt_ref'] != null
+                                    ? 'CERT-In 6h: ${inc["cert_in_receipt_ref"]}'
+                                    : '6h CERT-In: ${_formatBreachCountdown(inc["cert_in_due_at"])}',
+                                icon: Icons.timer_outlined,
+                                background: inc['cert_in_receipt_ref'] != null ? colors.successSoft : Colors.white,
+                                foreground: inc['cert_in_receipt_ref'] != null ? colors.successDark : colors.dangerDark,
+                              ),
+                              StatusPill(
+                                label: inc['dpbi_receipt_ref'] != null
+                                    ? 'DPBI 72h: ${inc["dpbi_receipt_ref"]}'
+                                    : '72h DPBI: ${_formatBreachCountdown(inc["dpbi_due_at"])}',
+                                icon: Icons.timer_outlined,
+                                background: inc['dpbi_receipt_ref'] != null ? colors.successSoft : Colors.white,
+                                foreground: inc['dpbi_receipt_ref'] != null ? colors.successDark : colors.amberDark,
+                              ),
+                            ],
                           ),
+                          const SizedBox(height: 4),
                           Text(
-                            '72h DPBI: ${inc["dpbi_receipt_ref"] ?? "PENDING (Due $dpbiDue)"}',
+                            'Deadlines · CERT-In: $certInDue · DPBI: $dpbiDue',
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                           const SizedBox(height: 6),

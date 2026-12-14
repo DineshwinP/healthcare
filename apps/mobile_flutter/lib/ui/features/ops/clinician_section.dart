@@ -295,13 +295,26 @@ class _ClinicianSectionState extends State<ClinicianSection> {
             ),
           ),
         SectionCard(
+          tintColor: _caseIdCtrl.text.trim().isNotEmpty ? colors.dangerSoft : Colors.white,
+          borderColor: _caseIdCtrl.text.trim().isNotEmpty ? colors.dangerDark : null,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              SectionHeading(
-                'D-SOS-01 / 02: Loop 4B Interrupt, CAS Accept & Upgrade',
-                key: const Key('clinician_loop4b_heading'),
-                style: Theme.of(context).textTheme.titleMedium,
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: <Widget>[
+                  LivePulseDot(
+                    color: _caseIdCtrl.text.trim().isNotEmpty ? colors.danger : colors.brandDark,
+                    size: 9,
+                  ),
+                  SectionHeading(
+                    'D-SOS-01 / 02: Loop 4B Interrupt, CAS Accept & Upgrade',
+                    key: const Key('clinician_loop4b_heading'),
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ],
               ),
               const SizedBox(height: 10),
               TextField(

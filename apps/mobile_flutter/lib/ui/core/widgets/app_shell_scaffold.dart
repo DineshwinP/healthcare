@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import '../../../data/services/location_service.dart';
 import '../../../domain/models/pilot_constants.dart';
 import '../../../l10n/app_localizations.dart';
 import '../state/app_controller.dart';
@@ -38,6 +39,79 @@ class _AppShellScaffoldState extends State<AppShellScaffold> {
     );
   }
 
+  void _openLocationPickerSheet(BuildContext context) {
+    final colors = AarogyaSemanticColors.of(context);
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                SectionHeading(
+                  'Care & Emergency Location',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Choose live device GPS or a corridor landmark. Missing GPS keeps Desk Mode active with zero blocking.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: () async {
+                    Navigator.of(ctx).pop();
+                    await widget.controller.refreshGpsLocation();
+                  },
+                  icon: const ExcludeSemantics(child: Icon(Icons.my_location_rounded)),
+                  label: const Text('Detect Current GPS Location'),
+                ),
+                const SizedBox(height: 10),
+                ...kHyderabadLandmarks.map((lm) {
+                  final active = widget.controller.locationState.addressLabel == lm.area;
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: ListTile(
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      selected: active,
+                      selectedTileColor: colors.brandSoft,
+                      leading: ExcludeSemantics(
+                        child: Icon(Icons.place_outlined, color: colors.brandDark),
+                      ),
+                      title: Text(lm.label, style: const TextStyle(fontWeight: FontWeight.w700)),
+                      subtitle: Text(lm.area),
+                      onTap: () {
+                        widget.controller.selectManualLandmark(
+                          label: lm.area,
+                          lat: lm.lat,
+                          lon: lm.lon,
+                        );
+                        Navigator.of(ctx).pop();
+                      },
+                    ),
+                  );
+                }),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    widget.controller.setPermissionDeniedFallback();
+                    Navigator.of(ctx).pop();
+                  },
+                  icon: ExcludeSemantics(child: Icon(Icons.gps_off, color: colors.amberDark)),
+                  label: const Text('Simulate Denied GPS (Desk Mode)'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   void _openMemberSwitcherSheet(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = AarogyaSemanticColors.of(context);
@@ -52,12 +126,12 @@ class _AppShellScaffoldState extends State<AppShellScaffold> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               SectionHeading(
-                'Switch ${l10n.shellMemberSwitchLabel} (INV-08)',
+                'Switch ${l10n.shellMemberSwitchLabel}',
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               const SizedBox(height: 4),
               Text(
-                'Switching clears in-memory member caches and aborts pending confirmations.',
+                'Switching clears in-memory clinical caches and aborts pending confirmations.',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: 12),
@@ -86,6 +160,123 @@ class _AppShellScaffoldState extends State<AppShellScaffold> {
     );
   }
 
+  void _openWorkspaceDrawerSheet(BuildContext context) {
+    final colors = AarogyaSemanticColors.of(context);
+    final session = widget.controller.session;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                SectionHeading(
+                  'Role & Professional Workspaces',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  session == null
+                      ? 'Signed out (Public Emergency SOS works with zero login). Choose a role or workspace below.'
+                      : 'Active Session: ${session.role} (${session.subRole})',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: () {
+                    Navigator.of(ctx).pop();
+                    context.go('/login');
+                  },
+                  icon: const ExcludeSemantics(child: Icon(Icons.login)),
+                  label: Text(session == null ? 'Open Sign-In & Pilot Directory' : 'Switch Account / Sign Out'),
+                ),
+                const SizedBox(height: 12),
+                ...const <({String title, String subtitle, String route, IconData icon})>[
+                  (
+                    title: '1. Emergency SOS & Map',
+                    subtitle: 'Public zero-login triage, GPS & ambulance dispatch',
+                    route: '/sos',
+                    icon: Icons.emergency_outlined,
+                  ),
+                  (
+                    title: '2–3. Patient Twin, Pillbox & Family Store',
+                    subtitle: 'Verified timeline, offline pillbox, 10m pharmacy & labs',
+                    route: '/health',
+                    icon: Icons.monitor_heart_outlined,
+                  ),
+                  (
+                    title: '4. Clinician Loop 4B & e-Rx',
+                    subtitle: 'CAS specialist accept, split consent & ML-DSA-65 e-Rx',
+                    route: '/ops?tab=clinician',
+                    icon: Icons.medical_services_outlined,
+                  ),
+                  (
+                    title: '5. Hospital ER, Dispatch & Blood SOS',
+                    subtitle: 'Atomic beds, fleet takeover, blood ring & bill audit',
+                    route: '/ops?tab=hospital',
+                    icon: Icons.local_hospital_outlined,
+                  ),
+                  (
+                    title: '6. Pharmacy Control Plane',
+                    subtitle: 'Lot ledger, CSV staging & rx.superseded urgency ack',
+                    route: '/ops?tab=pharmacy',
+                    icon: Icons.local_pharmacy_outlined,
+                  ),
+                  (
+                    title: '7. Diagnostics Lab & Pathologist',
+                    subtitle: 'NABL scope, scanner status & LOINC/UCUM signing',
+                    route: '/ops?tab=diagnostics',
+                    icon: Icons.biotech_outlined,
+                  ),
+                  (
+                    title: '8. Payer / TPA Claim Audit',
+                    subtitle: 'Scoped CLAIM_REVIEW live consent verification',
+                    route: '/ops?tab=payer',
+                    icon: Icons.receipt_long_outlined,
+                  ),
+                  (
+                    title: '9. Field Partner (Driver / EMT / RN / ADL)',
+                    subtitle: 'Role-isolated route map, emergency card & shift OTP',
+                    route: '/field-gov?tab=field',
+                    icon: Icons.airport_shuttle_outlined,
+                  ),
+                  (
+                    title: '10. Governance Ops & Breach Clocks',
+                    subtitle: '6h CERT-In + 72h DPBI + 2-person DPDP nominee',
+                    route: '/field-gov?tab=governance',
+                    icon: Icons.gavel_outlined,
+                  ),
+                ].map(
+                  (w) => ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: ExcludeSemantics(
+                      child: CircleAvatar(
+                        backgroundColor: colors.brandSoft,
+                        child: Icon(w.icon, color: colors.brandDark, size: 20),
+                      ),
+                    ),
+                    title: Text(w.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: Text(w.subtitle),
+                    trailing: const ExcludeSemantics(child: Icon(Icons.chevron_right)),
+                    onTap: () {
+                      Navigator.of(ctx).pop();
+                      context.go(w.route);
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final controller = widget.controller;
@@ -97,32 +288,35 @@ class _AppShellScaffoldState extends State<AppShellScaffold> {
         final colors = AarogyaSemanticColors.of(context);
         final activeMember = controller.activeMember;
         final session = controller.session;
+        final location = controller.locationState;
         final minTouchHeight = controller.seniorMode ? 54.0 : 48.0;
+
+        final firstName = activeMember.fullName.split(' ').first;
 
         final destinations = <NavigationDestination>[
           NavigationDestination(
             icon: const Icon(Icons.home_outlined),
-            selectedIcon: const Icon(Icons.home),
+            selectedIcon: const Icon(Icons.home_rounded),
             label: l10n.tabHome,
           ),
           NavigationDestination(
             icon: const Icon(Icons.emergency_outlined),
-            selectedIcon: const Icon(Icons.emergency),
+            selectedIcon: const Icon(Icons.emergency_rounded),
             label: l10n.tabSos,
           ),
           NavigationDestination(
-            icon: const Icon(Icons.monitor_heart_outlined),
-            selectedIcon: const Icon(Icons.monitor_heart),
+            icon: const Icon(Icons.favorite_outline_rounded),
+            selectedIcon: const Icon(Icons.favorite_rounded),
             label: l10n.tabHealth,
           ),
           NavigationDestination(
             icon: const Icon(Icons.local_hospital_outlined),
-            selectedIcon: const Icon(Icons.local_hospital),
+            selectedIcon: const Icon(Icons.local_hospital_rounded),
             label: l10n.tabOps,
           ),
           NavigationDestination(
             icon: const Icon(Icons.verified_user_outlined),
-            selectedIcon: const Icon(Icons.verified_user),
+            selectedIcon: const Icon(Icons.verified_user_rounded),
             label: l10n.tabFieldGov,
           ),
         ];
@@ -130,252 +324,265 @@ class _AppShellScaffoldState extends State<AppShellScaffold> {
         final railDestinations = <NavigationRailDestination>[
           NavigationRailDestination(
             icon: const Icon(Icons.home_outlined),
-            selectedIcon: const Icon(Icons.home),
+            selectedIcon: const Icon(Icons.home_rounded),
             label: Text(l10n.tabHome),
           ),
           NavigationRailDestination(
             icon: const Icon(Icons.emergency_outlined),
-            selectedIcon: const Icon(Icons.emergency),
+            selectedIcon: const Icon(Icons.emergency_rounded),
             label: Text(l10n.tabSos),
           ),
           NavigationRailDestination(
-            icon: const Icon(Icons.monitor_heart_outlined),
-            selectedIcon: const Icon(Icons.monitor_heart),
+            icon: const Icon(Icons.favorite_outline_rounded),
+            selectedIcon: const Icon(Icons.favorite_rounded),
             label: Text(l10n.tabHealth),
           ),
           NavigationRailDestination(
             icon: const Icon(Icons.local_hospital_outlined),
-            selectedIcon: const Icon(Icons.local_hospital),
+            selectedIcon: const Icon(Icons.local_hospital_rounded),
             label: Text(l10n.tabOps),
           ),
           NavigationRailDestination(
             icon: const Icon(Icons.verified_user_outlined),
-            selectedIcon: const Icon(Icons.verified_user),
+            selectedIcon: const Icon(Icons.verified_user_rounded),
             label: Text(l10n.tabFieldGov),
           ),
         ];
 
         return Scaffold(
-      body: FocusTraversalGroup(
-        policy: OrderedTraversalPolicy(),
-        child: Column(
-          children: <Widget>[
-            // Non-zero-size assertive live region so TalkBack/VoiceOver announce reliably (C1)
-            Semantics(
-              container: true,
-              liveRegion: true,
-              child: ExcludeFocus(
-                child: SizedBox(
-                  width: 1,
-                  height: 1,
-                  child: Opacity(
-                    opacity: 0.001,
-                    child: Text(controller.liveAnnouncement),
+          body: FocusTraversalGroup(
+            policy: OrderedTraversalPolicy(),
+            child: Column(
+              children: <Widget>[
+                // Non-zero-size assertive live region so TalkBack/VoiceOver announce reliably
+                Semantics(
+                  container: true,
+                  liveRegion: true,
+                  child: ExcludeFocus(
+                    child: SizedBox(
+                      width: 1,
+                      height: 1,
+                      child: Opacity(
+                        opacity: 0.001,
+                        child: Text(controller.liveAnnouncement),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
-            EmergencyStrip112(onDialTriggered: controller.announce),
-            if (!controller.isOnline) OfflineStatusBanner(lastSyncedAt: controller.lastSyncedAt),
-            // Clean Mobile Top App Bar with visible focus indicators on Material(clipBehavior: antiAlias)
-            Material(
-              color: Colors.white,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(
-                  border: Border(bottom: BorderSide(color: colors.border)),
-                ),
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: <Widget>[
-                    Semantics(
-                      button: true,
-                      label: '${l10n.shellAppName} v1, ${l10n.navHome}',
-                      child: Material(
-                        color: colors.brand,
-                        borderRadius: BorderRadius.circular(14),
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                          onTap: () => widget.navigationShell.goBranch(0),
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(minHeight: minTouchHeight, minWidth: 48),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: <Widget>[
-                                  Flexible(
-                                    child: Text(
-                                      l10n.shellAppName,
-                                      softWrap: true,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 15,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 5),
-                                  const Text(
-                                    'v1',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
+                EmergencyStrip112(onDialTriggered: controller.announce),
+                if (!controller.isOnline) OfflineStatusBanner(lastSyncedAt: controller.lastSyncedAt),
+                // Clean Swiggy-style Header Bar: Location Picker (Left) + Member & Workspace Actions (Right)
+                Material(
+                  color: Colors.white,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      border: Border(bottom: BorderSide(color: colors.border)),
                     ),
-                    Semantics(
-                      button: true,
-                      label:
-                          '${l10n.shellMemberSwitchLabel}: ${activeMember.fullName}, ${activeMember.relationship}, ${activeMember.careTimezone}',
-                      child: Material(
-                        color: colors.bgSubtle,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          side: BorderSide(color: colors.border),
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                          key: const Key('shell_member_picker_btn'),
-                          onTap: () => _openMemberSwitcherSheet(context),
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(minHeight: minTouchHeight),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: <Widget>[
-                                  ExcludeSemantics(
-                                    child: Icon(Icons.person_outline, size: 18, color: colors.brandDark),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Flexible(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: <Widget>[
-                                        Text(
-                                          activeMember.fullName,
-                                          softWrap: true,
-                                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: <Widget>[
+                        Semantics(
+                          button: true,
+                          label: 'Location: ${location.addressLabel}. Tap to change pickup area',
+                          child: Material(
+                            color: colors.bgSubtle,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(999),
+                              side: BorderSide(color: colors.border),
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              key: const Key('shell_location_picker_btn'),
+                              onTap: () => _openLocationPickerSheet(context),
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  minHeight: minTouchHeight,
+                                  maxWidth: controller.seniorMode ? 220 : 150,
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: <Widget>[
+                                      ExcludeSemantics(
+                                        child: Icon(
+                                          location.status == LocationStatus.gpsLive
+                                              ? Icons.my_location_rounded
+                                              : Icons.location_on_rounded,
+                                          size: 18,
+                                          color: colors.dangerDark,
                                         ),
-                                        Text(
-                                          '${activeMember.relationship} · ${activeMember.careTimezone}',
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Flexible(
+                                        child: Text(
+                                          location.addressLabel,
                                           softWrap: true,
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            color: Theme.of(context).textTheme.bodySmall?.color,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 13.5,
                                           ),
                                         ),
-                                      ],
-                                    ),
+                                      ),
+                                      const SizedBox(width: 2),
+                                      const ExcludeSemantics(child: Icon(Icons.keyboard_arrow_down, size: 18)),
+                                    ],
                                   ),
-                                  const SizedBox(width: 4),
-                                  const ExcludeSemantics(child: Icon(Icons.keyboard_arrow_down, size: 18)),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        IconButton(
-                          key: const Key('skip_to_content_btn'),
-                          tooltip: l10n.shellSkipToContent,
-                          onPressed: () => _mainContentFocusNode.requestFocus(),
-                          icon: const Icon(Icons.keyboard_double_arrow_down),
-                        ),
-                        IconButton(
-                          key: const Key('shell_login_icon_btn'),
-                          tooltip: session == null
-                              ? l10n.navLogin
-                              : 'Active role: ${session.role}. Tap to switch role or sign out',
-                          onPressed: () => context.push('/login'),
-                          icon: Icon(
-                            session == null ? Icons.login : Icons.verified_user,
-                            color: session == null ? AarogyaTokens.textPrimary : colors.brandDark,
-                          ),
-                        ),
-                        IconButton(
-                          key: const Key('shell_settings_btn'),
-                          tooltip: l10n.settingsTitle,
-                          onPressed: () => _openPreferencesSheet(context),
-                          icon: const Icon(Icons.tune),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            // Responsive Body: NavigationRail on >=720dp, Mobile Bottom NavigationBar on <720dp
-            Expanded(
-              child: Focus(
-                focusNode: _mainContentFocusNode,
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    if (constraints.maxWidth >= 720) {
-                      return Row(
-                        children: <Widget>[
-                          SingleChildScrollView(
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                              child: IntrinsicHeight(
-                                child: NavigationRail(
-                                  selectedIndex: widget.navigationShell.currentIndex,
-                                  onDestinationSelected: (idx) => widget.navigationShell.goBranch(
-                                    idx,
-                                    initialLocation: idx == widget.navigationShell.currentIndex,
-                                  ),
-                                  labelType: NavigationRailLabelType.all,
-                                  destinations: railDestinations,
                                 ),
                               ),
                             ),
                           ),
-                          const VerticalDivider(width: 1),
-                          Expanded(
-                            child: Center(
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(maxWidth: 960),
-                                child: navShell!,
+                        ),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            Semantics(
+                              button: true,
+                              label: '${l10n.shellMemberSwitchLabel}: ${activeMember.fullName}',
+                              child: Material(
+                                color: colors.brandSoft,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(999),
+                                  side: BorderSide(color: colors.brand.withValues(alpha: 0.3)),
+                                ),
+                                clipBehavior: Clip.antiAlias,
+                                child: InkWell(
+                                  key: const Key('shell_member_picker_btn'),
+                                  onTap: () => _openMemberSwitcherSheet(context),
+                                  child: ConstrainedBox(
+                                    constraints: BoxConstraints(minHeight: minTouchHeight),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: <Widget>[
+                                          ExcludeSemantics(
+                                            child: CircleAvatar(
+                                              radius: 12,
+                                              backgroundColor: colors.brandDark,
+                                              child: Text(
+                                                firstName.isEmpty ? 'A' : firstName[0],
+                                                style: const TextStyle(
+                                                  color: Colors.white,
+                                                  fontWeight: FontWeight.w800,
+                                                  fontSize: 11,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            firstName,
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w800,
+                                              fontSize: 13,
+                                              color: colors.brandDark,
+                                            ),
+                                          ),
+                                          ExcludeSemantics(
+                                            child: Icon(
+                                              Icons.keyboard_arrow_down,
+                                              size: 16,
+                                              color: colors.brandDark,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
-                        ],
-                      );
-                    }
-                    return navShell!;
-                  },
+                            IconButton(
+                              key: const Key('skip_to_content_btn'),
+                              tooltip: l10n.shellSkipToContent,
+                              onPressed: () => _mainContentFocusNode.requestFocus(),
+                              icon: const Icon(Icons.keyboard_double_arrow_down),
+                            ),
+                            IconButton(
+                              key: const Key('shell_login_icon_btn'),
+                              tooltip: session == null
+                                  ? 'Switch Role / Sign In'
+                                  : 'Active role: ${session.role}. Tap to switch workspace or sign out',
+                              onPressed: () => _openWorkspaceDrawerSheet(context),
+                              icon: Icon(
+                                session == null ? Icons.workspaces_outlined : Icons.verified_user_rounded,
+                                color: session == null ? AarogyaTokens.textPrimary : colors.brandDark,
+                              ),
+                            ),
+                            IconButton(
+                              key: const Key('shell_settings_btn'),
+                              tooltip: l10n.settingsTitle,
+                              onPressed: () => _openPreferencesSheet(context),
+                              icon: const Icon(Icons.tune_rounded),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-              ),
+                // Responsive Body: NavigationRail on >=720dp, Mobile Bottom NavigationBar on <720dp
+                Expanded(
+                  child: Focus(
+                    focusNode: _mainContentFocusNode,
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        if (constraints.maxWidth >= 720) {
+                          return Row(
+                            children: <Widget>[
+                              SingleChildScrollView(
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                                  child: IntrinsicHeight(
+                                    child: NavigationRail(
+                                      selectedIndex: widget.navigationShell.currentIndex,
+                                      onDestinationSelected: (idx) => widget.navigationShell.goBranch(
+                                        idx,
+                                        initialLocation: idx == widget.navigationShell.currentIndex,
+                                      ),
+                                      labelType: NavigationRailLabelType.all,
+                                      destinations: railDestinations,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const VerticalDivider(width: 1),
+                              Expanded(
+                                child: Center(
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(maxWidth: 960),
+                                    child: navShell!,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          );
+                        }
+                        return navShell!;
+                      },
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
-      ),
-      bottomNavigationBar: MediaQuery.sizeOf(context).width < 720
-          ? NavigationBar(
-              selectedIndex: widget.navigationShell.currentIndex,
-              onDestinationSelected: (idx) => widget.navigationShell.goBranch(
-                idx,
-                initialLocation: idx == widget.navigationShell.currentIndex,
-              ),
-              destinations: destinations,
-            )
-          : null,
+          ),
+          bottomNavigationBar: MediaQuery.sizeOf(context).width < 720
+              ? NavigationBar(
+                  selectedIndex: widget.navigationShell.currentIndex,
+                  onDestinationSelected: (idx) => widget.navigationShell.goBranch(
+                    idx,
+                    initialLocation: idx == widget.navigationShell.currentIndex,
+                  ),
+                  destinations: destinations,
+                )
+              : null,
         );
       },
     );

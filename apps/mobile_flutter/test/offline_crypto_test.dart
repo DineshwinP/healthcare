@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:aarogyatwin_mobile/data/services/location_service.dart';
 import 'package:aarogyatwin_mobile/data/services/offline_store.dart';
 import 'package:aarogyatwin_mobile/domain/models/core_models.dart';
 import 'package:aarogyatwin_mobile/domain/models/pilot_constants.dart';
@@ -74,5 +75,27 @@ void main() {
 
     expect(formatPaiseInr(1000), '₹10.00');
     expect(formatPaiseInr(-200), '-₹2.00');
+
+    // LocationService live override & landmark switching
+    final mockLocService = LocationService(
+      detectorOverride: () async => const LocationState(
+        lat: 17.4256,
+        lon: 78.4508,
+        accuracyM: 12,
+        addressLabel: 'Panjagutta, Hyderabad',
+        status: LocationStatus.gpsLive,
+      ),
+    );
+    final locController = AppController(locationService: mockLocService);
+    await locController.refreshGpsLocation();
+    expect(locController.locationState.status, LocationStatus.gpsLive);
+    expect(locController.locationState.addressLabel, 'Panjagutta, Hyderabad');
+
+    locController.setPermissionDeniedFallback();
+    expect(locController.locationState.status, LocationStatus.permissionDenied);
+
+    final distM = LocationService.distanceMetersBetween(17.4156, 78.4483, 17.3850, 78.4867);
+    expect(distM, greaterThan(4000));
+    expect(LocationService.estimatedMinutesFromMeters(distM), greaterThanOrEqualTo(2));
   });
 }

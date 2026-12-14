@@ -42,43 +42,77 @@ class _FieldGovHubScreenState extends State<FieldGovHubScreen> {
       listenable: widget.controller,
       builder: (context, _) {
         final colors = AarogyaSemanticColors.of(context);
+        final segments = <({String id, String label, IconData icon, Color accent, Color soft})>[
+          (
+            id: 'field',
+            label: 'Field Partner',
+            icon: Icons.airport_shuttle_rounded,
+            accent: colors.successDark,
+            soft: colors.successSoft,
+          ),
+          (
+            id: 'governance',
+            label: 'Governance Ops',
+            icon: Icons.gavel_rounded,
+            accent: colors.purple,
+            soft: colors.purpleSoft,
+          ),
+        ];
+
         return ListView(
-      key: const Key('field_gov_scroll'),
-      padding: const EdgeInsets.all(16),
-      children: <Widget>[
-        WorkspaceHeroCard(
-          badge: 'INTERFACES 9 & 10 · FIELD_PARTNER & GOVERNANCE_OPS',
-          title: 'Field Partner Dispatch & Statutory Governance',
-          subtitle: 'Sub-role enforced field crew mobile PWA + 2-person DPDP nominee & dual-clock CERT-In/DPBI breach console.',
-          gradientColors: <Color>[colors.purple, colors.purple],
-        ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: const <({String id, String label, IconData icon})>[
-            (id: 'field', label: 'Field Partner', icon: Icons.airport_shuttle),
-            (id: 'governance', label: 'Governance Ops', icon: Icons.gavel),
-          ]
-              .map(
-                (item) => Semantics(
-                  label: '${item.label} section',
-                  selected: _tab == item.id,
-                  child: ChoiceChip(
-                    avatar: ExcludeSemantics(child: Icon(item.icon, size: 18)),
-                    label: Text(item.label),
-                    selected: _tab == item.id,
-                    onSelected: (_) => setState(() => _tab = item.id),
-                  ),
-                ),
-              )
-              .toList(),
-        ),
-        const SizedBox(height: 14),
-        if (_tab == 'field') FieldPartnerSection(controller: widget.controller),
-        if (_tab == 'governance') GovernanceSection(controller: widget.controller),
-      ],
-    );
+          key: const Key('field_gov_scroll'),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          children: <Widget>[
+            WorkspaceHeroCard(
+              badge: 'FIELD CREW PWA & STATUTORY GOVERNANCE',
+              title: 'Field Partner Dispatch & Dual Breach Clocks',
+              subtitle: 'Driver route isolation (403 on PHI), Paramedic emergency card, RN OTP shifts, 6h CERT-In & 72h DPBI compliance.',
+              gradientColors: <Color>[colors.purple, const Color(0xFF4C1D95)],
+            ),
+            const SizedBox(height: 12),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: segments.map((item) {
+                  final selected = _tab == item.id;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Semantics(
+                      label: '${item.label} section',
+                      selected: selected,
+                      child: ChoiceChip(
+                        avatar: ExcludeSemantics(
+                          child: Icon(
+                            item.icon,
+                            size: 18,
+                            color: selected ? item.accent : AarogyaTokens.textSecondary,
+                          ),
+                        ),
+                        label: Text(
+                          item.label,
+                          style: TextStyle(
+                            color: selected ? item.accent : AarogyaTokens.textPrimary,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        selected: selected,
+                        selectedColor: item.soft,
+                        side: BorderSide(
+                          color: selected ? item.accent : colors.borderStrong,
+                          width: selected ? 1.6 : 1,
+                        ),
+                        onSelected: (_) => setState(() => _tab = item.id),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+            const SizedBox(height: 14),
+            if (_tab == 'field') FieldPartnerSection(controller: widget.controller),
+            if (_tab == 'governance') GovernanceSection(controller: widget.controller),
+          ],
+        );
       },
     );
   }
