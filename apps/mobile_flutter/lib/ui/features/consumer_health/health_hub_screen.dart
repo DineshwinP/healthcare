@@ -144,7 +144,11 @@ class _HealthHubScreenState extends State<HealthHubScreen> {
                 ),
               ),
               const SizedBox(height: 14),
-              if (_tab == 'twin') TwinSection(controller: widget.controller),
+              if (_tab == 'twin')
+                TwinSection(
+                  controller: widget.controller,
+                  onOpenPillbox: () => setState(() => _tab = 'pillbox'),
+                ),
               if (_tab == 'pillbox') PillboxSection(controller: widget.controller),
               if (_tab == 'store') MarketplaceSection(controller: widget.controller),
               if (_tab == 'family') FamilyConsentSection(controller: widget.controller),

@@ -146,7 +146,7 @@ class ApiClient {
       final uri = Uri.parse('$baseUrl$path');
       final encodedBody = body != null ? jsonEncode(body) : null;
       late final http.Response response;
-      const timeout = Duration(seconds: 12);
+      const timeout = Duration(seconds: 25);
 
       switch (upperMethod) {
         case 'GET':

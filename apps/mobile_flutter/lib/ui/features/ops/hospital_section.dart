@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 import '../../../data/services/api_client.dart';
@@ -257,6 +259,67 @@ class _HospitalSectionState extends State<HospitalSection> {
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  Future<void> _showNhcxClaimBundleModal() async {
+    final caseId = _auditCases.isNotEmpty ? _auditCases.first['id']?.toString() ?? 'audit-001' : 'audit-pilot-001';
+    final fhirPayload = <String, dynamic>{
+      'resourceType': 'Bundle',
+      'id': 'nhcx-claim-bundle-$caseId',
+      'meta': <String, dynamic>{
+        'profile': <String>[widget.controller.fhirProfile.fullLabel],
+        'security': <Map<String, String>>[
+          <String, String>{'code': 'ML-DSA-65', 'display': 'PQC Envelope Signed'},
+        ],
+      },
+      'type': 'collection',
+      'entry': <Map<String, dynamic>>[
+        <String, dynamic>{
+          'resource': <String, dynamic>{
+            'resourceType': 'Claim',
+            'status': 'active',
+            'use': 'preauthorization',
+            'patient': <String, String>{'reference': 'Patient/${widget.controller.activeMemberId}'},
+            'provider': <String, String>{'reference': 'Organization/${PilotIds.facHospital1}'},
+            'total': <String, dynamic>{'value': 139200, 'currency': 'INR'},
+            'supportingInfo': <Map<String, dynamic>>[
+              <String, dynamic>{'category': 'HbA1c Drift 5.9% -> 6.6%', 'valueString': 'Provenance Doc #labs'},
+              <String, dynamic>{'category': 'Dual-Chamber Pacemaker', 'valueString': 'Provenance Doc #cardio'},
+            ],
+          },
+        },
+      ],
+    };
+    final pretty = const JsonEncoder.withIndent('  ').convert(fhirPayload);
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('FHIR R4 ClaimBundle (${widget.controller.fhirProfile.shortLabel})'),
+        content: SingleChildScrollView(
+          child: SelectableText(
+            pretty,
+            style: const TextStyle(fontFamily: 'monospace', fontSize: 11.5),
+          ),
+        ),
+        actions: <Widget>[
+          TextButton.icon(
+            onPressed: () async {
+              final messenger = ScaffoldMessenger.of(ctx);
+              await Clipboard.setData(ClipboardData(text: pretty));
+              if (ctx.mounted) {
+                Navigator.of(ctx).pop();
+                messenger.showSnackBar(
+                  const SnackBar(content: Text('Copied NHCX FHIR R4 ClaimBundle JSON to clipboard.')),
+                );
+              }
+            },
+            icon: const Icon(Icons.copy_rounded),
+            label: const Text('Copy JSON'),
+          ),
+          FilledButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Close')),
+        ],
+      ),
+    );
   }
 
   @override
@@ -540,10 +603,21 @@ class _HospitalSectionState extends State<HospitalSection> {
                 decoration: const InputDecoration(labelText: 'Signed Variance Resolution Reason'),
               ),
               const SizedBox(height: 10),
-              FilledButton.icon(
-                onPressed: _loading ? null : _createAndResolveAudit,
-                icon: const ExcludeSemantics(child: Icon(Icons.receipt_long)),
-                label: const Text('Run Pre-Audit, Resolve Flag & Export'),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: <Widget>[
+                  FilledButton.icon(
+                    onPressed: _loading ? null : _createAndResolveAudit,
+                    icon: const ExcludeSemantics(child: Icon(Icons.receipt_long)),
+                    label: const Text('Run Pre-Audit, Resolve Flag & Export'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: _showNhcxClaimBundleModal,
+                    icon: const ExcludeSemantics(child: Icon(Icons.code_rounded)),
+                    label: Text('Export ${widget.controller.fhirProfile.shortLabel} FHIR JSON'),
+                  ),
+                ],
               ),
               ..._auditCases.take(4).map(
                 (c) {

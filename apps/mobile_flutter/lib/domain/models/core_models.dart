@@ -134,6 +134,7 @@ class ClinicalFact {
   final String? nullReason;
   final String reviewStatus;
   final String? supersedesFactId;
+  final Map<String, dynamic> metadata;
   final String createdAt;
 
   const ClinicalFact({
@@ -154,6 +155,7 @@ class ClinicalFact {
     required this.nullReason,
     required this.reviewStatus,
     required this.supersedesFactId,
+    required this.metadata,
     required this.createdAt,
   });
 
@@ -177,6 +179,7 @@ class ClinicalFact {
       nullReason: json['null_reason']?.toString(),
       reviewStatus: json['review_status']?.toString() ?? 'AMBER_REVIEW',
       supersedesFactId: json['supersedes_fact_id']?.toString(),
+      metadata: json['metadata_jsonb'] is Map ? asJsonMap(json['metadata_jsonb']) : const <String, dynamic>{},
       createdAt: json['created_at']?.toString() ?? '',
     );
   }
@@ -432,6 +435,290 @@ class PharmacyStockItem {
         salePriceMinor: json['sale_price_minor']?.toString() ?? '0',
         janAushadhiPriceMinor: json['jan_aushadhi_price_minor']?.toString(),
       );
+}
+
+class ClinicalDocumentRecord {
+  final String id;
+  final String title;
+  final String? documentDate;
+  final String sourceKind;
+  final String mimeType;
+  final bool shareWithBrief;
+  final String? modelVersion;
+  final String? inferenceBackend;
+  final String contentSha256;
+  final String createdAt;
+
+  const ClinicalDocumentRecord({
+    required this.id,
+    required this.title,
+    required this.documentDate,
+    required this.sourceKind,
+    required this.mimeType,
+    required this.shareWithBrief,
+    required this.modelVersion,
+    required this.inferenceBackend,
+    required this.contentSha256,
+    required this.createdAt,
+  });
+
+  factory ClinicalDocumentRecord.fromJson(Map<String, dynamic> json) => ClinicalDocumentRecord(
+        id: json['id']?.toString() ?? json['document_id']?.toString() ?? '',
+        title: json['title']?.toString() ?? 'Clinical Record',
+        documentDate: json['document_date']?.toString(),
+        sourceKind: json['source_kind']?.toString() ?? 'UPLOAD_PHOTO',
+        mimeType: json['mime_type']?.toString() ?? 'text/plain',
+        shareWithBrief: json['share_with_brief'] != false,
+        modelVersion: json['model_version']?.toString(),
+        inferenceBackend: json['inference_backend']?.toString(),
+        contentSha256: json['content_sha256']?.toString() ?? '',
+        createdAt: json['created_at']?.toString() ?? '',
+      );
+}
+
+class NfiSaltEntry {
+  final String saltCode;
+  final String genericName;
+  final String therapeuticClass;
+
+  const NfiSaltEntry({
+    required this.saltCode,
+    required this.genericName,
+    required this.therapeuticClass,
+  });
+
+  factory NfiSaltEntry.fromJson(Map<String, dynamic> json) => NfiSaltEntry(
+        saltCode: json['salt_code']?.toString() ?? '',
+        genericName: json['generic_name']?.toString() ?? '',
+        therapeuticClass: json['therapeutic_class']?.toString() ?? '',
+      );
+}
+
+class BiomarkerPoint {
+  final String label;
+  final double value;
+  final String recordedAt;
+  final String? docId;
+
+  const BiomarkerPoint({
+    required this.label,
+    required this.value,
+    required this.recordedAt,
+    required this.docId,
+  });
+
+  factory BiomarkerPoint.fromJson(Map<String, dynamic> json) => BiomarkerPoint(
+        label: json['label']?.toString() ?? '',
+        value: (json['value'] is num)
+            ? (json['value'] as num).toDouble()
+            : double.tryParse(json['value']?.toString() ?? '0') ?? 0,
+        recordedAt: json['recordedAt']?.toString() ?? '',
+        docId: json['docId']?.toString(),
+      );
+}
+
+class BiomarkerDeltaModel {
+  final String code;
+  final String label;
+  final String unit;
+  final String latestValue;
+  final String? previousValue;
+  final String deltaLabel;
+  final double? thresholdValue;
+  final String? thresholdLabel;
+  final bool isDrifting;
+  final List<BiomarkerPoint> series;
+  final String? docId;
+
+  const BiomarkerDeltaModel({
+    required this.code,
+    required this.label,
+    required this.unit,
+    required this.latestValue,
+    required this.previousValue,
+    required this.deltaLabel,
+    required this.thresholdValue,
+    required this.thresholdLabel,
+    required this.isDrifting,
+    required this.series,
+    required this.docId,
+  });
+
+  factory BiomarkerDeltaModel.fromJson(Map<String, dynamic> json) => BiomarkerDeltaModel(
+        code: json['code']?.toString() ?? '',
+        label: json['label']?.toString() ?? '',
+        unit: json['unit']?.toString() ?? '',
+        latestValue: json['latestValue']?.toString() ?? '',
+        previousValue: json['previousValue']?.toString(),
+        deltaLabel: json['deltaLabel']?.toString() ?? '',
+        thresholdValue: (json['thresholdValue'] is num) ? (json['thresholdValue'] as num).toDouble() : null,
+        thresholdLabel: json['thresholdLabel']?.toString(),
+        isDrifting: json['isDrifting'] == true,
+        series: asJsonMapList(json['series']).map(BiomarkerPoint.fromJson).toList(),
+        docId: json['docId']?.toString(),
+      );
+}
+
+class DuplicateSaltAlertModel {
+  final String nfiSaltCode;
+  final String genericName;
+  final List<Map<String, dynamic>> items;
+
+  const DuplicateSaltAlertModel({
+    required this.nfiSaltCode,
+    required this.genericName,
+    required this.items,
+  });
+
+  factory DuplicateSaltAlertModel.fromJson(Map<String, dynamic> json) => DuplicateSaltAlertModel(
+        nfiSaltCode: json['nfiSaltCode']?.toString() ?? '',
+        genericName: json['genericName']?.toString() ?? '',
+        items: asJsonMapList(json['items']),
+      );
+}
+
+class CaregiverReviewFlag {
+  final String flagId;
+  final String flagKind;
+  final String? nfiSaltCode;
+  final String summary;
+  final String status;
+  final String createdAt;
+
+  const CaregiverReviewFlag({
+    required this.flagId,
+    required this.flagKind,
+    required this.nfiSaltCode,
+    required this.summary,
+    required this.status,
+    required this.createdAt,
+  });
+
+  factory CaregiverReviewFlag.fromJson(Map<String, dynamic> json) => CaregiverReviewFlag(
+        flagId: json['flagId']?.toString() ?? json['id']?.toString() ?? '',
+        flagKind: json['flagKind']?.toString() ?? json['flag_kind']?.toString() ?? 'DUPLICATE_SALT',
+        nfiSaltCode: json['nfiSaltCode']?.toString() ?? json['nfi_salt_code']?.toString(),
+        summary: json['summary']?.toString() ?? '',
+        status: json['status']?.toString() ?? 'OPEN',
+        createdAt: json['createdAt']?.toString() ?? json['created_at']?.toString() ?? '',
+      );
+}
+
+class DoctorBriefData {
+  final String memberName;
+  final String? bloodGroup;
+  final List<String> allergies;
+  final String? grantId;
+  final String specialty;
+  final String modelVersion;
+  final String inferenceBackend;
+  final String synthesisSummary;
+  final List<String> criticalWarnings;
+  final List<Map<String, dynamic>> prioritizedMedications;
+  final List<String> clinicalQuestions;
+  final List<BiomarkerDeltaModel> biomarkerDeltas;
+  final List<DuplicateSaltAlertModel> duplicateSaltAlerts;
+  final List<CaregiverReviewFlag> caregiverFlags;
+  final List<ClinicalDocumentRecord> sharedDocuments;
+  final List<Map<String, dynamic>> verifiedFacts;
+
+  const DoctorBriefData({
+    required this.memberName,
+    required this.bloodGroup,
+    required this.allergies,
+    required this.grantId,
+    required this.specialty,
+    required this.modelVersion,
+    required this.inferenceBackend,
+    required this.synthesisSummary,
+    required this.criticalWarnings,
+    required this.prioritizedMedications,
+    required this.clinicalQuestions,
+    required this.biomarkerDeltas,
+    required this.duplicateSaltAlerts,
+    required this.caregiverFlags,
+    required this.sharedDocuments,
+    required this.verifiedFacts,
+  });
+
+  factory DoctorBriefData.fromJson(Map<String, dynamic> json) {
+    final mem = json['member'] is Map ? asJsonMap(json['member']) : <String, dynamic>{};
+    final brief = json['brief'] is Map ? asJsonMap(json['brief']) : <String, dynamic>{};
+    return DoctorBriefData(
+      memberName: mem['fullName']?.toString() ?? 'Patient',
+      bloodGroup: mem['bloodGroup']?.toString(),
+      allergies: asStringList(mem['allergies']),
+      grantId: json['grant_id']?.toString(),
+      specialty: json['specialty']?.toString() ?? 'all',
+      modelVersion: brief['modelVersion']?.toString() ?? 'medgemma-2',
+      inferenceBackend: brief['inferenceBackend']?.toString() ?? 'deterministic',
+      synthesisSummary: brief['synthesisSummary']?.toString() ?? '',
+      criticalWarnings: asStringList(brief['criticalWarnings']),
+      prioritizedMedications: asJsonMapList(brief['prioritizedMedications']),
+      clinicalQuestions: asStringList(brief['clinicalQuestions']),
+      biomarkerDeltas: asJsonMapList(json['biomarker_deltas']).map(BiomarkerDeltaModel.fromJson).toList(),
+      duplicateSaltAlerts: asJsonMapList(json['duplicate_salt_alerts']).map(DuplicateSaltAlertModel.fromJson).toList(),
+      caregiverFlags: asJsonMapList(json['caregiver_flags']).map(CaregiverReviewFlag.fromJson).toList(),
+      sharedDocuments: asJsonMapList(json['shared_documents']).map(ClinicalDocumentRecord.fromJson).toList(),
+      verifiedFacts: asJsonMapList(json['verified_facts']),
+    );
+  }
+}
+
+class PatientBriefData {
+  final String memberName;
+  final String locale;
+  final String modelVersion;
+  final String inferenceBackend;
+  final String plainSummary;
+  final List<Map<String, dynamic>> medicationInstructions;
+  final List<String> driftPrompts;
+  final String? caregiverNotice;
+  final int pillTaken;
+  final int pillTotal;
+  final int amberCount;
+  final List<BiomarkerDeltaModel> biomarkerDeltas;
+  final List<DuplicateSaltAlertModel> duplicateSaltAlerts;
+  final List<Map<String, dynamic>> refillSummaries;
+
+  const PatientBriefData({
+    required this.memberName,
+    required this.locale,
+    required this.modelVersion,
+    required this.inferenceBackend,
+    required this.plainSummary,
+    required this.medicationInstructions,
+    required this.driftPrompts,
+    required this.caregiverNotice,
+    required this.pillTaken,
+    required this.pillTotal,
+    required this.amberCount,
+    required this.biomarkerDeltas,
+    required this.duplicateSaltAlerts,
+    required this.refillSummaries,
+  });
+
+  factory PatientBriefData.fromJson(Map<String, dynamic> json) {
+    final mem = json['member'] is Map ? asJsonMap(json['member']) : <String, dynamic>{};
+    final brief = json['brief'] is Map ? asJsonMap(json['brief']) : <String, dynamic>{};
+    final pt = json['pillbox_today'] is Map ? asJsonMap(json['pillbox_today']) : <String, dynamic>{};
+    return PatientBriefData(
+      memberName: mem['fullName']?.toString() ?? 'Patient',
+      locale: json['locale']?.toString() ?? 'en',
+      modelVersion: brief['modelVersion']?.toString() ?? 'medgemma-2',
+      inferenceBackend: brief['inferenceBackend']?.toString() ?? 'deterministic',
+      plainSummary: brief['plainSummary']?.toString() ?? '',
+      medicationInstructions: asJsonMapList(brief['medicationInstructions']),
+      driftPrompts: asStringList(brief['driftPrompts']),
+      caregiverNotice: brief['caregiverNotice']?.toString(),
+      pillTaken: asInt(pt['taken']),
+      pillTotal: asInt(pt['total']),
+      amberCount: asInt(json['amber_count']),
+      biomarkerDeltas: asJsonMapList(json['biomarker_deltas']).map(BiomarkerDeltaModel.fromJson).toList(),
+      duplicateSaltAlerts: asJsonMapList(json['duplicate_salt_alerts']).map(DuplicateSaltAlertModel.fromJson).toList(),
+      refillSummaries: asJsonMapList(json['refill_summaries']),
+    );
+  }
 }
 
 String encodeBase64Utf8(String value) => base64Encode(utf8.encode(value));

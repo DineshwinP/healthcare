@@ -6,10 +6,10 @@ import type {
   TelephonyBridgePort,
 } from '@aarogyatwin/contracts';
 import {
+  MedGemma2Adapter,
   MinioWormStorage,
   MockGatewayAdapter,
   MockMapsAdapter,
-  MockMedGemmaAdapter,
   MockTelephonyAdapter,
   NoblePQCAdapter,
 } from '@aarogyatwin/adapters';
@@ -34,7 +34,7 @@ export function createDefaultServices(
   return {
     maps: overrides?.maps ?? new MockMapsAdapter(),
     telephony: overrides?.telephony ?? new MockTelephonyAdapter(),
-    edgeAi: overrides?.edgeAi ?? new MockMedGemmaAdapter(),
+    edgeAi: overrides?.edgeAi ?? new MedGemma2Adapter(),
     payments: overrides?.payments ?? new MockGatewayAdapter(),
     pqc: overrides?.pqc ?? new NoblePQCAdapter(),
     storage: overrides?.storage ?? new MinioWormStorage(),

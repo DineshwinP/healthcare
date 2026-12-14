@@ -1005,11 +1005,40 @@ class _SosScreenState extends State<SosScreen> {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  const Text('Severe Allergies', style: TextStyle(fontWeight: FontWeight.w800)),
-                  Text(_publicCard!.severeAllergies.join(', ')),
+                  const Text('Severe Allergies (DO NOT ADMINISTER)', style: TextStyle(fontWeight: FontWeight.w800)),
+                  Text(_publicCard!.severeAllergies.isEmpty ? 'None recorded' : _publicCard!.severeAllergies.join(', ')),
                   const SizedBox(height: 8),
-                  const Text('High-Alert Medications', style: TextStyle(fontWeight: FontWeight.w800)),
-                  Text(_publicCard!.highAlertMeds.join(', ')),
+                  const Text('High-Alert Active Medications', style: TextStyle(fontWeight: FontWeight.w800)),
+                  Text(_publicCard!.highAlertMeds.isEmpty ? 'None recorded' : _publicCard!.highAlertMeds.join(', ')),
+                  if (_publicCard!.implants.isNotEmpty) ...<Widget>[
+                    const SizedBox(height: 8),
+                    const Text('Implants & Critical Conditions', style: TextStyle(fontWeight: FontWeight.w800)),
+                    Text(_publicCard!.implants.join(' · ')),
+                  ],
+                  if (_publicCard!.iceContacts.isNotEmpty) ...<Widget>[
+                    const SizedBox(height: 10),
+                    const Text('Emergency ICE Contacts (1-Tap Call)', style: TextStyle(fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 4),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: _publicCard!.iceContacts.map((ice) {
+                        final name = ice['name']?.toString() ?? 'ICE Contact';
+                        final rel = ice['relation']?.toString() ?? 'Family';
+                        final masked = ice['phone_masked']?.toString() ?? ice['masked_ref']?.toString() ?? 'Masked Bridge';
+                        return ActionChip(
+                          avatar: const ExcludeSemantics(child: Icon(Icons.call_rounded, size: 16)),
+                          label: Text('$name ($rel) · $masked'),
+                          onPressed: () {
+                            widget.controller.announce('Opening masked ICE bridge to $name ($rel)');
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Initiating masked ICE call to $name ($masked)')),
+                            );
+                          },
+                        );
+                      }).toList(),
+                    ),
+                  ],
                   const SizedBox(height: 8),
                   Text(
                     'Last Verified: ${_formatReadableIso(_publicCard!.lastVerifiedAt)}',

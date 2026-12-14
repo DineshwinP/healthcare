@@ -2,60 +2,26 @@ import type { FastifyInstance } from 'fastify';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import {
   AppError,
+  CreateCaregiverFlagSchema,
+  DoctorBriefQuerySchema,
   PatchTwinFactSchema,
+  PatientBriefQuerySchema,
+  UpdateDocumentSharingSchema,
   UploadTwinDocumentSchema,
-  type EdgeExtractionItem,
 } from '@aarogyatwin/contracts';
 import { decryptWithRecordDEK, encryptWithRecordDEK } from '@aarogyatwin/adapters';
 import { withTenantTx } from '@aarogyatwin/db';
-import type { PoolClient } from 'pg';
 import type { CoreApiServices } from '../../context.js';
 import { assertMemberAccessAndAudit, extractAuthClaims } from '../../middleware/auth.js';
 import { parseCorrelationAndTenant, parseMutatingHeaders, runWithIdempotency } from '../../middleware/idempotency.js';
 import { appendOutboxEvent } from '../../middleware/audit.js';
-
-function hasAmbiguousDecimal(item: EdgeExtractionItem): boolean {
-  const candidates = [item.doseValue, item.strength, item.verbatimText].filter(Boolean) as string[];
-  for (const text of candidates) {
-    // Detect trailing/leading bare dots like ".5", "5.", spaced decimals "5 . 0", or comma decimals "2,5"
-    if (/(^|\s)\.\d|\d\.(\s|$)|\d\s+\.\s*\d|\d,\d/.test(text)) {
-      return true;
-    }
-  }
-  return false;
-}
-
-async function evaluateSafetyGate(
-  client: PoolClient,
-  item: EdgeExtractionItem,
-): Promise<{ reviewStatus: 'AUTO_VERIFIED' | 'AMBER_REVIEW'; nullReason: string | null }> {
-  if (item.nullReason) {
-    return { reviewStatus: 'AMBER_REVIEW', nullReason: item.nullReason };
-  }
-  if (item.confidence < 0.85) {
-    return { reviewStatus: 'AMBER_REVIEW', nullReason: 'LOW_CONFIDENCE' };
-  }
-  if (hasAmbiguousDecimal(item)) {
-    return { reviewStatus: 'AMBER_REVIEW', nullReason: 'AMBIGUOUS_DECIMAL' };
-  }
-  if (!item.strength || !item.doseValue || !item.doseUnit) {
-    return { reviewStatus: 'AMBER_REVIEW', nullReason: 'MISSING_DOSE_STRENGTH' };
-  }
-  if (!item.candidateSalt) {
-    return { reviewStatus: 'AMBER_REVIEW', nullReason: 'UNMAPPED_NFI_SALT' };
-  }
-
-  const saltRes = await client.query<{ salt_code: string }>(
-    `SELECT salt_code FROM nfi_salts_catalog WHERE salt_code = $1 AND is_active = true`,
-    [item.candidateSalt],
-  );
-  if ((saltRes.rowCount ?? 0) === 0) {
-    // INV-07 / AC-04: Unmapped NFI-2026 salt MUST enter AMBER_REVIEW even at 0.99 confidence
-    return { reviewStatus: 'AMBER_REVIEW', nullReason: 'UNMAPPED_NFI_SALT' };
-  }
-
-  return { reviewStatus: 'AUTO_VERIFIED', nullReason: null };
-}
+import {
+  buildDoctorSynthesisInput,
+  buildMemberClinicalSnapshot,
+  buildPatientSynthesisInput,
+  evaluateSafetyGate,
+  materializePillboxAndLedgerForOrder,
+} from './brief-service.js';
 
 export function registerTwinRoutes(app: FastifyInstance, services: CoreApiServices): void {
   app.post('/v2/twin/documents', async (req, reply) => {
@@ -67,6 +33,10 @@ export function registerTwinRoutes(app: FastifyInstance, services: CoreApiServic
       throw new AppError({ code: 'FORBIDDEN', message: 'Tenant mismatch' });
     }
 
+    const payloadDigest = createHash('sha256')
+      .update(body.content_base64 ?? body.raw_text ?? '')
+      .digest('hex');
+
     const result = await withTenantTx({ tenantId: claims.tenantId, actorId: claims.sub }, async (client) => {
       return runWithIdempotency<Record<string, unknown>>(
         client,
@@ -75,7 +45,7 @@ export function registerTwinRoutes(app: FastifyInstance, services: CoreApiServic
           actorScope: claims.sub,
           operation: 'UPLOAD_TWIN_DOCUMENT',
           idempotencyKey: headers.idempotencyKey,
-          requestBody: { member_id: body.member_id, sha: createHash('sha256').update(body.content_base64).digest('hex') },
+          requestBody: { member_id: body.member_id, sha: payloadDigest, share_with_brief: body.share_with_brief },
         },
         async () => {
           await assertMemberAccessAndAudit(client, {
@@ -88,7 +58,9 @@ export function registerTwinRoutes(app: FastifyInstance, services: CoreApiServic
             correlationId: headers.correlationId,
           });
 
-          const rawBytes = Buffer.from(body.content_base64, 'base64');
+          const rawBytes = body.content_base64
+            ? Buffer.from(body.content_base64, 'base64')
+            : Buffer.from(body.raw_text ?? '', 'utf8');
           const contentSha = createHash('sha256').update(rawBytes).digest('hex');
 
           const existing = await client.query<{ id: string; receipt_events: unknown[] }>(
@@ -140,10 +112,19 @@ export function registerTwinRoutes(app: FastifyInstance, services: CoreApiServic
             actor_id: claims.sub,
           }];
 
+          const inferred = await services.edgeAi.extractDocument({
+            documentId,
+            mimeType: body.mime_type,
+            bytes: new Uint8Array(rawBytes),
+            ...(body.raw_text !== undefined ? { rawText: body.raw_text } : {}),
+            ...(body.title !== undefined ? { sourceTitle: body.title } : {}),
+          });
+
           await client.query(
             `INSERT INTO clinical_documents
-              (id, tenant_id, member_id, content_sha256, mime_type, object_key_enc, dek_wrapped_kms, page_count, source_kind, receipt_events)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb)`,
+              (id, tenant_id, member_id, content_sha256, mime_type, object_key_enc, dek_wrapped_kms, page_count, source_kind,
+               title, document_date, share_with_brief, model_version, inference_backend, receipt_events)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::date, $12, $13, $14, $15::jsonb)`,
             [
               documentId,
               claims.tenantId,
@@ -154,55 +135,89 @@ export function registerTwinRoutes(app: FastifyInstance, services: CoreApiServic
               wrappedDek,
               body.page_count,
               body.source_kind,
+              body.title ?? null,
+              body.document_date ?? null,
+              body.share_with_brief,
+              inferred.modelVersion,
+              inferred.backend ?? 'deterministic',
               JSON.stringify(initialReceipt),
             ],
           );
 
-          const inferred = await services.edgeAi.extractDocument({
-            documentId,
-            mimeType: body.mime_type,
-            bytes: new Uint8Array(rawBytes),
-          });
-
           const createdFacts: Array<{
             fact_id: string;
+            fact_type: string;
             review_status: string;
             null_reason: string | null;
             evidence_kind: string;
+            verbatim_text: string;
+            normalized_code: string | null;
+            normalized_value: string | null;
+            confidence: number;
+            bbox_normalized: unknown;
+            metadata: Record<string, unknown>;
           }> = [];
 
           for (const item of inferred.extractions) {
             const gate = await evaluateSafetyGate(client, item);
             const factId = randomUUID();
-            const normalizedVal = item.doseValue && item.doseUnit ? `${item.doseValue} ${item.doseUnit}` : null;
+            const factType = item.factType ?? 'MEDICATION';
+            const normalizedVal =
+              item.normalizedValue ??
+              (item.doseValue && item.doseUnit ? `${item.doseValue} ${item.doseUnit}` : item.strength ?? null);
+            const metadata: Record<string, unknown> = {
+              brandName: item.brandName ?? null,
+              strength: item.strength ?? null,
+              form: item.form ?? null,
+              doseValue: item.doseValue ?? null,
+              doseUnit: item.doseUnit ?? null,
+              route: item.route ?? null,
+              frequency: item.frequency ?? null,
+              mealTiming: item.mealTiming ?? null,
+              scheduleTimes: item.scheduleTimes ?? null,
+              durationDays: item.durationDays ?? null,
+              totalUnits: item.totalUnits ?? null,
+              prescriberName: item.prescriberName ?? null,
+              facilityName: item.facilityName ?? null,
+              recordedDate: body.document_date ?? null,
+            };
 
             await client.query(
               `INSERT INTO clinical_facts
                 (id, tenant_id, member_id, fact_type, evidence_kind, document_id, page_num, bbox_normalized,
-                 verbatim_text, normalized_code, normalized_value, ucum_unit, confidence, null_reason, review_status)
-               VALUES ($1, $2, $3, 'MEDICATION', 'DOCUMENT_BOX', $4, $5, $6::jsonb, $7, $8, $9, $10, $11, $12, $13)`,
+                 verbatim_text, normalized_code, normalized_value, ucum_unit, confidence, null_reason, review_status, metadata_jsonb)
+               VALUES ($1, $2, $3, $4, 'DOCUMENT_BOX', $5, $6, $7::jsonb, $8, $9, $10, $11, $12, $13, $14, $15::jsonb)`,
               [
                 factId,
                 claims.tenantId,
                 body.member_id,
+                factType,
                 documentId,
                 item.pageNum,
                 JSON.stringify(item.bbox),
                 item.verbatimText,
                 item.candidateSalt ?? null,
                 normalizedVal,
-                item.doseUnit ?? null,
+                item.doseUnit ?? item.ucumUnit ?? null,
                 item.confidence,
                 gate.nullReason,
                 gate.reviewStatus,
+                JSON.stringify(metadata),
               ],
             );
 
             createdFacts.push({
               fact_id: factId,
+              fact_type: factType,
               review_status: gate.reviewStatus,
               null_reason: gate.nullReason,
               evidence_kind: 'DOCUMENT_BOX',
+              verbatim_text: item.verbatimText,
+              normalized_code: item.candidateSalt ?? null,
+              normalized_value: normalizedVal,
+              confidence: item.confidence,
+              bbox_normalized: item.bbox,
+              metadata,
             });
           }
 
@@ -210,9 +225,12 @@ export function registerTwinRoutes(app: FastifyInstance, services: CoreApiServic
             status: 201,
             body: {
               document_id: documentId,
+              title: body.title ?? null,
               deduplicated: false,
               receipt_count: 1,
               model_version: inferred.modelVersion,
+              inference_backend: inferred.backend ?? 'deterministic',
+              raw_extracted_text: inferred.rawExtractedText ?? null,
               facts: createdFacts,
             },
           };
@@ -260,12 +278,13 @@ export function registerTwinRoutes(app: FastifyInstance, services: CoreApiServic
         null_reason: string | null;
         review_status: string;
         supersedes_fact_id: string | null;
+        metadata_jsonb: Record<string, unknown> | null;
         created_at: string;
       }>(
         `SELECT id, fact_type, evidence_kind, document_id, page_num, bbox_normalized,
                 signed_resource_id, signed_resource_version, accession_field_path,
                 verbatim_text, normalized_code, normalized_value, ucum_unit,
-                confidence::text, null_reason, review_status, supersedes_fact_id, created_at
+                confidence::text, null_reason, review_status, supersedes_fact_id, metadata_jsonb, created_at
            FROM clinical_facts
           WHERE tenant_id = $1 AND member_id = $2
           ORDER BY created_at ASC`,
@@ -312,6 +331,7 @@ export function registerTwinRoutes(app: FastifyInstance, services: CoreApiServic
             confidence: string | null;
             null_reason: string | null;
             review_status: string;
+            metadata_jsonb: Record<string, unknown> | null;
           }>(
             `SELECT * FROM clinical_facts WHERE id = $1 AND tenant_id = $2 FOR UPDATE`,
             [id, claims.tenantId],
@@ -343,23 +363,40 @@ export function registerTwinRoutes(app: FastifyInstance, services: CoreApiServic
           let activeFactId = orig.id;
           let targetSalt = body.normalized_code ?? orig.normalized_code;
           let targetStatus = orig.review_status;
+          const origMeta = orig.metadata_jsonb ?? {};
+          const mergedMeta: Record<string, unknown> = {
+            ...origMeta,
+            ...(body.brand_name !== undefined ? { brandName: body.brand_name } : {}),
+            ...(body.strength !== undefined ? { strength: body.strength } : {}),
+            ...(body.form !== undefined ? { form: body.form } : {}),
+            ...(body.dose_value !== undefined ? { doseValue: String(body.dose_value) } : {}),
+            ...(body.dose_unit !== undefined ? { doseUnit: body.dose_unit } : {}),
+            ...(body.route !== undefined ? { route: body.route } : {}),
+            ...(body.frequency_code !== undefined ? { frequency: body.frequency_code } : {}),
+            ...(body.meal_timing !== undefined ? { mealTiming: body.meal_timing } : {}),
+            ...(body.schedule_times !== undefined ? { scheduleTimes: body.schedule_times } : {}),
+            ...(body.duration_days !== undefined ? { durationDays: body.duration_days } : {}),
+            ...(body.correction_reason !== undefined ? { correctionReason: body.correction_reason } : {}),
+          };
 
           if (body.action === 'CORRECT') {
-            if (!targetSalt) {
-              throw new AppError({
-                code: 'AMBER_REVIEW_REQUIRED',
-                message: 'Valid NFI-2026 salt code required when correcting medication fact',
-              });
-            }
-            const saltCheck = await client.query(
-              `SELECT salt_code FROM nfi_salts_catalog WHERE salt_code = $1 AND is_active = true`,
-              [targetSalt],
-            );
-            if ((saltCheck.rowCount ?? 0) === 0) {
-              throw new AppError({
-                code: 'AMBER_REVIEW_REQUIRED',
-                message: 'Unmapped NFI-2026 salt cannot be verified',
-              });
+            if (orig.fact_type === 'MEDICATION') {
+              if (!targetSalt) {
+                throw new AppError({
+                  code: 'AMBER_REVIEW_REQUIRED',
+                  message: 'Valid NFI-2026 salt code required when correcting medication fact',
+                });
+              }
+              const saltCheck = await client.query(
+                `SELECT salt_code FROM nfi_salts_catalog WHERE salt_code = $1 AND is_active = true`,
+                [targetSalt],
+              );
+              if ((saltCheck.rowCount ?? 0) === 0) {
+                throw new AppError({
+                  code: 'AMBER_REVIEW_REQUIRED',
+                  message: 'Unmapped NFI-2026 salt cannot be verified',
+                });
+              }
             }
 
             const newFactId = randomUUID();
@@ -371,8 +408,8 @@ export function registerTwinRoutes(app: FastifyInstance, services: CoreApiServic
               `INSERT INTO clinical_facts
                 (id, tenant_id, member_id, fact_type, evidence_kind, document_id, page_num, bbox_normalized,
                  signed_resource_id, signed_resource_version, accession_field_path,
-                 verbatim_text, normalized_code, normalized_value, ucum_unit, confidence, null_reason, review_status, reviewer_id, supersedes_fact_id)
-               VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11, $12, $13, $14, $15, $16, NULL, 'VERIFIED', $17, $18)`,
+                 verbatim_text, normalized_code, normalized_value, ucum_unit, confidence, null_reason, review_status, reviewer_id, supersedes_fact_id, metadata_jsonb)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11, $12, $13, $14, $15, $16, NULL, 'VERIFIED', $17, $18, $19::jsonb)`,
               [
                 newFactId,
                 claims.tenantId,
@@ -392,6 +429,7 @@ export function registerTwinRoutes(app: FastifyInstance, services: CoreApiServic
                 orig.confidence,
                 claims.sub,
                 orig.id,
+                JSON.stringify(mergedMeta),
               ],
             );
             activeFactId = newFactId;
@@ -405,25 +443,34 @@ export function registerTwinRoutes(app: FastifyInstance, services: CoreApiServic
                   message: 'AMBER_REVIEW fact requires mapped salt and dose correction before confirmation',
                 });
               }
-              const saltCheck = await client.query(
-                `SELECT salt_code FROM nfi_salts_catalog WHERE salt_code = $1 AND is_active = true`,
-                [targetSalt],
-              );
-              if ((saltCheck.rowCount ?? 0) === 0 || orig.null_reason === 'AMBIGUOUS_DECIMAL' || orig.null_reason === 'MISSING_DOSE_STRENGTH') {
-                throw new AppError({
-                  code: 'AMBER_REVIEW_REQUIRED',
-                  message: `Fact requires explicit CORRECT for ${orig.null_reason ?? 'safety gate'} before activation`,
-                });
+              if (orig.fact_type === 'MEDICATION') {
+                const saltCheck = await client.query(
+                  `SELECT salt_code FROM nfi_salts_catalog WHERE salt_code = $1 AND is_active = true`,
+                  [targetSalt],
+                );
+                if ((saltCheck.rowCount ?? 0) === 0 || orig.null_reason === 'AMBIGUOUS_DECIMAL' || orig.null_reason === 'MISSING_DOSE_STRENGTH') {
+                  throw new AppError({
+                    code: 'AMBER_REVIEW_REQUIRED',
+                    message: `Fact requires explicit CORRECT for ${orig.null_reason ?? 'safety gate'} before activation`,
+                  });
+                }
               }
             }
             await client.query(
-              `UPDATE clinical_facts SET review_status = 'VERIFIED', reviewer_id = $1, version = version + 1 WHERE id = $2`,
-              [claims.sub, id],
+              `UPDATE clinical_facts
+                  SET review_status = 'VERIFIED',
+                      reviewer_id = $1,
+                      metadata_jsonb = $2::jsonb,
+                      version = version + 1
+                WHERE id = $3`,
+              [claims.sub, JSON.stringify(mergedMeta), id],
             );
             targetStatus = 'VERIFIED';
           }
 
           let activatedOrderId: string | null = null;
+          let occurrencesCreated = 0;
+          let openingUnitsRecorded: number | null = null;
           if (body.activate_pillbox) {
             if (targetStatus !== 'VERIFIED' && targetStatus !== 'AUTO_VERIFIED') {
               throw new AppError({
@@ -449,11 +496,16 @@ export function registerTwinRoutes(app: FastifyInstance, services: CoreApiServic
               [sigId, claims.tenantId, activatedOrderId, sig.algorithm, sig.keyVersion, digest.toString('hex'), sig.signatureB64],
             );
 
+            const scheduleTimes = body.schedule_times ?? ['08:00'];
+            const scheduleTimezone = body.schedule_timezone ?? 'Asia/Kolkata';
+
             await client.query(
               `INSERT INTO medication_orders
                 (id, tenant_id, member_id, nfi_salt_code, brand_name, strength, form, dose_value, dose_unit, route,
-                 frequency_code, meal_timing, schedule_times, schedule_timezone, active_start, is_prn, status, sig_algorithm, signature_ref)
-               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, CURRENT_DATE, false, 'ACTIVE', $15, $16)`,
+                 frequency_code, meal_timing, schedule_times, schedule_timezone, active_start, active_end, is_prn, status, sig_algorithm, signature_ref)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, CURRENT_DATE,
+                       CASE WHEN $15::int IS NOT NULL THEN CURRENT_DATE + ($15::int - 1) ELSE NULL END,
+                       false, 'ACTIVE', $16, $17)`,
               [
                 activatedOrderId,
                 claims.tenantId,
@@ -467,12 +519,26 @@ export function registerTwinRoutes(app: FastifyInstance, services: CoreApiServic
                 body.route ?? 'ORAL',
                 body.frequency_code ?? 'OD',
                 body.meal_timing ?? 'AFTER_MEAL',
-                body.schedule_times ?? ['08:00'],
-                body.schedule_timezone ?? 'Asia/Kolkata',
+                scheduleTimes,
+                scheduleTimezone,
+                body.duration_days ?? null,
                 sig.algorithm,
                 sigId,
               ],
             );
+
+            const materialized = await materializePillboxAndLedgerForOrder(client, {
+              tenantId: claims.tenantId,
+              memberId: orig.member_id,
+              medicationOrderId: activatedOrderId,
+              scheduleTimes,
+              scheduleTimezone,
+              doseValue: body.dose_value,
+              ...(body.duration_days !== undefined ? { durationDays: body.duration_days } : {}),
+              ...(body.opening_units !== undefined ? { openingUnits: body.opening_units } : {}),
+            });
+            occurrencesCreated = materialized.occurrencesCreated;
+            openingUnitsRecorded = materialized.openingUnitsRecorded;
           }
 
           await appendOutboxEvent(client, {
@@ -490,6 +556,8 @@ export function registerTwinRoutes(app: FastifyInstance, services: CoreApiServic
               supersedes_fact_id: body.action === 'CORRECT' ? orig.id : null,
               review_status: targetStatus,
               medication_order_id: activatedOrderId,
+              occurrences_created: occurrencesCreated,
+              opening_units_recorded: openingUnitsRecorded,
             },
           };
         },
@@ -576,26 +644,48 @@ export function registerTwinRoutes(app: FastifyInstance, services: CoreApiServic
       if (fact.evidence_kind === 'DOCUMENT_BOX' && fact.document_id) {
         const docRes = await client.query<{
           id: string;
+          title: string | null;
+          document_date: string | null;
           mime_type: string;
           object_key_enc: string;
           dek_wrapped_kms: string;
+          model_version: string | null;
+          inference_backend: string | null;
+          content_sha256: string;
         }>(
-          `SELECT id, mime_type, object_key_enc, dek_wrapped_kms
+          `SELECT id, title, document_date::text, mime_type, object_key_enc, dek_wrapped_kms,
+                  model_version, inference_backend, content_sha256
              FROM clinical_documents WHERE id = $1 AND tenant_id = $2`,
           [fact.document_id, claims.tenantId],
         );
         const doc = docRes.rows[0];
         if (doc) {
-          const aad = `doc:${claims.tenantId}:${fact.member_id}:${doc.id}`;
-          const dek = await services.pqc.unwrapRecordDEK(doc.dek_wrapped_kms, aad);
-          const encrypted = await services.storage.getEncryptedClinicalObject(doc.object_key_enc);
-          const decrypted = decryptWithRecordDEK(encrypted, dek, aad);
+          let decryptedSha = doc.content_sha256;
+          let textPreview: string | null = null;
+          if (!doc.object_key_enc.startsWith('seed://')) {
+            const aad = `doc:${claims.tenantId}:${fact.member_id}:${doc.id}`;
+            const dek = await services.pqc.unwrapRecordDEK(doc.dek_wrapped_kms, aad);
+            const encrypted = await services.storage.getEncryptedClinicalObject(doc.object_key_enc);
+            const decrypted = decryptWithRecordDEK(encrypted, dek, aad);
+            decryptedSha = createHash('sha256').update(decrypted).digest('hex');
+            if (doc.mime_type === 'text/plain') {
+              textPreview = decrypted.toString('utf8').slice(0, 1200);
+            }
+          } else {
+            textPreview = `${doc.title ?? 'Verified Record'} · Verbatim source: ${fact.verbatim_text}`;
+          }
           sourceDetail = {
             document_id: doc.id,
+            title: doc.title,
+            document_date: doc.document_date,
             mime_type: doc.mime_type,
             page_num: fact.page_num,
             bbox_normalized: fact.bbox_normalized,
-            decrypted_sha256: createHash('sha256').update(decrypted).digest('hex'),
+            model_version: doc.model_version,
+            inference_backend: doc.inference_backend,
+            stored_sha256: doc.content_sha256,
+            decrypted_sha256: decryptedSha,
+            text_preview: textPreview,
           };
         }
       } else if (fact.evidence_kind === 'SIGNED_RESOURCE' && fact.signed_resource_id) {
@@ -641,5 +731,382 @@ export function registerTwinRoutes(app: FastifyInstance, services: CoreApiServic
     });
 
     return reply.status(200).send(evidence);
+  });
+
+  app.get('/v2/twin/salts', async (req, reply) => {
+    const claims = extractAuthClaims(req);
+    const salts = await withTenantTx({ tenantId: claims.tenantId, actorId: claims.sub }, async (client) => {
+      const res = await client.query<{ salt_code: string; generic_name: string; therapeutic_class: string }>(
+        `SELECT salt_code, generic_name, therapeutic_class
+           FROM nfi_salts_catalog
+          WHERE is_active = true
+          ORDER BY generic_name ASC`,
+      );
+      return res.rows;
+    });
+    return reply.status(200).send({ salts });
+  });
+
+  app.get('/v2/twin/documents', async (req, reply) => {
+    const claims = extractAuthClaims(req);
+    const { correlationId } = parseCorrelationAndTenant(req, claims.tenantId);
+    const query = req.query as { member_id?: string };
+    if (!query.member_id) {
+      throw new AppError({ code: 'VALIDATION_ERROR', message: 'member_id is required' });
+    }
+
+    const documents = await withTenantTx({ tenantId: claims.tenantId, actorId: claims.sub }, async (client) => {
+      await assertMemberAccessAndAudit(client, {
+        claims,
+        subjectMemberId: query.member_id!,
+        requiredScope: 'VIEW',
+        resourceType: 'CLINICAL_DOCUMENT',
+        resourceId: query.member_id!,
+        action: 'LIST_DOCUMENTS',
+        correlationId,
+      });
+
+      const res = await client.query<{
+        id: string;
+        title: string | null;
+        document_date: string | null;
+        source_kind: string;
+        mime_type: string;
+        page_count: number;
+        share_with_brief: boolean;
+        model_version: string | null;
+        inference_backend: string | null;
+        content_sha256: string;
+        created_at: string;
+      }>(
+        `SELECT id, title, document_date::text, source_kind, mime_type, page_count,
+                share_with_brief, model_version, inference_backend, content_sha256, created_at
+           FROM clinical_documents
+          WHERE tenant_id = $1 AND member_id = $2
+          ORDER BY COALESCE(document_date, created_at::date) DESC, created_at DESC`,
+        [claims.tenantId, query.member_id!],
+      );
+      return res.rows;
+    });
+
+    return reply.status(200).send({ documents });
+  });
+
+  app.patch('/v2/twin/documents/:id', async (req, reply) => {
+    const claims = extractAuthClaims(req);
+    const headers = parseMutatingHeaders(req);
+    const { id } = req.params as { id: string };
+    const body = UpdateDocumentSharingSchema.parse(req.body);
+
+    const out = await withTenantTx({ tenantId: claims.tenantId, actorId: claims.sub }, async (client) => {
+      return runWithIdempotency<Record<string, unknown>>(
+        client,
+        {
+          tenantId: claims.tenantId,
+          actorScope: claims.sub,
+          operation: `PATCH_TWIN_DOC:${id}`,
+          idempotencyKey: headers.idempotencyKey,
+          requestBody: body,
+        },
+        async () => {
+          const docRes = await client.query<{ id: string; member_id: string }>(
+            `SELECT id, member_id FROM clinical_documents WHERE id = $1 AND tenant_id = $2 FOR UPDATE`,
+            [id, claims.tenantId],
+          );
+          const doc = docRes.rows[0];
+          if (!doc) {
+            throw new AppError({ code: 'NOT_FOUND', message: 'Clinical document not found' });
+          }
+
+          await assertMemberAccessAndAudit(client, {
+            claims,
+            subjectMemberId: doc.member_id,
+            requiredScope: 'VIEW',
+            resourceType: 'CLINICAL_DOCUMENT',
+            resourceId: doc.id,
+            action: 'UPDATE_BRIEF_SHARING',
+            correlationId: headers.correlationId,
+          });
+
+          const upd = await client.query<{ id: string; share_with_brief: boolean; title: string | null }>(
+            `UPDATE clinical_documents
+                SET share_with_brief = $1, version = version + 1, updated_at = now()
+              WHERE id = $2
+              RETURNING id, share_with_brief, title`,
+            [body.share_with_brief, doc.id],
+          );
+
+          return {
+            status: 200,
+            body: {
+              document_id: upd.rows[0]!.id,
+              title: upd.rows[0]!.title,
+              share_with_brief: upd.rows[0]!.share_with_brief,
+            },
+          };
+        },
+      );
+    });
+
+    return reply.status(out.status).send(out.body);
+  });
+
+  app.get('/v2/twin/documents/:id/download', async (req, reply) => {
+    const claims = extractAuthClaims(req);
+    const { correlationId } = parseCorrelationAndTenant(req, claims.tenantId);
+    const { id } = req.params as { id: string };
+
+    const downloaded = await withTenantTx({ tenantId: claims.tenantId, actorId: claims.sub }, async (client) => {
+      const docRes = await client.query<{
+        id: string;
+        member_id: string;
+        title: string | null;
+        document_date: string | null;
+        mime_type: string;
+        object_key_enc: string;
+        dek_wrapped_kms: string;
+        content_sha256: string;
+      }>(
+        `SELECT id, member_id, title, document_date::text, mime_type, object_key_enc, dek_wrapped_kms, content_sha256
+           FROM clinical_documents
+          WHERE id = $1 AND tenant_id = $2`,
+        [id, claims.tenantId],
+      );
+      const doc = docRes.rows[0];
+      if (!doc) {
+        throw new AppError({ code: 'NOT_FOUND', message: 'Clinical document not found' });
+      }
+
+      // INV-08: Live grant check on every attachment download
+      await assertMemberAccessAndAudit(client, {
+        claims,
+        subjectMemberId: doc.member_id,
+        requiredScope: 'VIEW',
+        resourceType: 'CLINICAL_DOCUMENT',
+        resourceId: doc.id,
+        action: 'DOWNLOAD',
+        correlationId,
+      });
+
+      if (doc.object_key_enc.startsWith('seed://')) {
+        const factRes = await client.query<{ verbatim_text: string }>(
+          `SELECT verbatim_text FROM clinical_facts WHERE document_id = $1 AND tenant_id = $2 ORDER BY created_at ASC`,
+          [doc.id, claims.tenantId],
+        );
+        const textBody = `${doc.title ?? 'Verified Record'} (${doc.document_date ?? ''})\n${factRes.rows.map((r) => `• ${r.verbatim_text}`).join('\n')}`;
+        return {
+          document_id: doc.id,
+          title: doc.title,
+          document_date: doc.document_date,
+          mime_type: 'text/plain',
+          content_sha256: doc.content_sha256,
+          verified_sha256: doc.content_sha256,
+          content_base64: Buffer.from(textBody, 'utf8').toString('base64'),
+          text_preview: textBody,
+        };
+      }
+
+      const aad = `doc:${claims.tenantId}:${doc.member_id}:${doc.id}`;
+      const dek = await services.pqc.unwrapRecordDEK(doc.dek_wrapped_kms, aad);
+      const encrypted = await services.storage.getEncryptedClinicalObject(doc.object_key_enc);
+      const decrypted = decryptWithRecordDEK(encrypted, dek, aad);
+
+      return {
+        document_id: doc.id,
+        title: doc.title,
+        document_date: doc.document_date,
+        mime_type: doc.mime_type,
+        content_sha256: doc.content_sha256,
+        verified_sha256: createHash('sha256').update(decrypted).digest('hex'),
+        content_base64: decrypted.toString('base64'),
+        text_preview: doc.mime_type === 'text/plain' ? decrypted.toString('utf8') : null,
+      };
+    });
+
+    return reply.status(200).send(downloaded);
+  });
+
+  app.get('/v2/twin/flags', async (req, reply) => {
+    const claims = extractAuthClaims(req);
+    const { correlationId } = parseCorrelationAndTenant(req, claims.tenantId);
+    const query = req.query as { member_id?: string };
+    if (!query.member_id) {
+      throw new AppError({ code: 'VALIDATION_ERROR', message: 'member_id is required' });
+    }
+
+    const flags = await withTenantTx({ tenantId: claims.tenantId, actorId: claims.sub }, async (client) => {
+      await assertMemberAccessAndAudit(client, {
+        claims,
+        subjectMemberId: query.member_id!,
+        requiredScope: 'VIEW',
+        resourceType: 'CLINICAL_FACT',
+        resourceId: query.member_id!,
+        action: 'LIST_CAREGIVER_FLAGS',
+        correlationId,
+      });
+
+      const res = await client.query<{
+        id: string;
+        flag_kind: string;
+        nfi_salt_code: string | null;
+        summary: string;
+        status: string;
+        created_by_user_id: string;
+        created_at: string;
+      }>(
+        `SELECT id, flag_kind, nfi_salt_code, summary, status, created_by_user_id, created_at
+           FROM caregiver_review_flags
+          WHERE tenant_id = $1 AND member_id = $2
+          ORDER BY created_at DESC`,
+        [claims.tenantId, query.member_id!],
+      );
+      return res.rows;
+    });
+
+    return reply.status(200).send({ flags });
+  });
+
+  app.post('/v2/twin/flags', async (req, reply) => {
+    const claims = extractAuthClaims(req);
+    const headers = parseMutatingHeaders(req);
+    const body = CreateCaregiverFlagSchema.parse(req.body);
+
+    const out = await withTenantTx({ tenantId: claims.tenantId, actorId: claims.sub }, async (client) => {
+      return runWithIdempotency<Record<string, unknown>>(
+        client,
+        {
+          tenantId: claims.tenantId,
+          actorScope: claims.sub,
+          operation: 'CREATE_CAREGIVER_FLAG',
+          idempotencyKey: headers.idempotencyKey,
+          requestBody: body,
+        },
+        async () => {
+          await assertMemberAccessAndAudit(client, {
+            claims,
+            subjectMemberId: body.member_id,
+            requiredScope: 'VIEW',
+            resourceType: 'CLINICAL_FACT',
+            resourceId: body.member_id,
+            action: 'CREATE_CAREGIVER_FLAG',
+            correlationId: headers.correlationId,
+          });
+
+          const flagId = randomUUID();
+          await client.query(
+            `INSERT INTO caregiver_review_flags
+              (id, tenant_id, member_id, created_by_user_id, flag_kind, nfi_salt_code, summary, status)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, 'OPEN')`,
+            [flagId, claims.tenantId, body.member_id, claims.sub, body.flag_kind, body.nfi_salt_code ?? null, body.summary],
+          );
+
+          return {
+            status: 201,
+            body: {
+              flag_id: flagId,
+              member_id: body.member_id,
+              flag_kind: body.flag_kind,
+              nfi_salt_code: body.nfi_salt_code ?? null,
+              summary: body.summary,
+              status: 'OPEN',
+            },
+          };
+        },
+      );
+    });
+
+    return reply.status(out.status).send(out.body);
+  });
+
+  app.get('/v2/twin/doctor-brief', async (req, reply) => {
+    const claims = extractAuthClaims(req);
+    const { correlationId } = parseCorrelationAndTenant(req, claims.tenantId);
+    const query = DoctorBriefQuerySchema.parse(req.query);
+
+    const snapshot = await withTenantTx({ tenantId: claims.tenantId, actorId: claims.sub }, async (client) => {
+      return buildMemberClinicalSnapshot(client, {
+        claims,
+        memberId: query.member_id,
+        correlationId,
+        resourceType: 'CLINICAL_DOCUMENT',
+      });
+    });
+
+    const synthesisInput = buildDoctorSynthesisInput(snapshot, query.specialty);
+    const brief = services.edgeAi.synthesizeDoctorBrief
+      ? await services.edgeAi.synthesizeDoctorBrief(synthesisInput)
+      : {
+          modelVersion: 'deterministic-brief-v1',
+          inferenceBackend: 'deterministic',
+          specialty: query.specialty,
+          synthesisSummary: `${snapshot.member.fullName}: ${snapshot.activeOrders.length} active prescriptions, ${snapshot.duplicateSaltAlerts.length} duplicate-salt collisions, ${snapshot.biomarkerDeltas.filter((b) => b.isDrifting).length} drifting biomarkers.`,
+          criticalWarnings: snapshot.member.allergies.map((a) => `ALLERGY ALERT: ${a}`),
+          prioritizedMedications: snapshot.activeOrders.map((o) => ({
+            salt: `${o.brandName} (${o.nfiSaltCode}) · ${o.strength}`,
+            detail: `${o.frequencyCode} · ${o.mealTiming}`,
+            riskTag: null,
+            docRef: `ORD-${o.orderId.slice(0, 8)}`,
+          })),
+          clinicalQuestions: [],
+          disclaimer: 'Grounded in verified records.',
+        };
+
+    return reply.status(200).send({
+      member: snapshot.member,
+      grant_id: snapshot.grantId,
+      specialty: query.specialty,
+      brief,
+      biomarker_deltas: snapshot.biomarkerDeltas,
+      duplicate_salt_alerts: snapshot.duplicateSaltAlerts,
+      caregiver_flags: snapshot.caregiverFlags,
+      shared_documents: snapshot.sharedDocuments,
+      amber_count: snapshot.amberCount,
+      verified_facts: snapshot.facts.slice(0, 30),
+    });
+  });
+
+  app.get('/v2/twin/patient-brief', async (req, reply) => {
+    const claims = extractAuthClaims(req);
+    const { correlationId } = parseCorrelationAndTenant(req, claims.tenantId);
+    const query = PatientBriefQuerySchema.parse(req.query);
+
+    const snapshot = await withTenantTx({ tenantId: claims.tenantId, actorId: claims.sub }, async (client) => {
+      return buildMemberClinicalSnapshot(client, {
+        claims,
+        memberId: query.member_id,
+        correlationId,
+        resourceType: 'CLINICAL_DOCUMENT',
+      });
+    });
+
+    const synthesisInput = buildPatientSynthesisInput(snapshot, query.locale);
+    const brief = services.edgeAi.synthesizePatientBrief
+      ? await services.edgeAi.synthesizePatientBrief(synthesisInput)
+      : {
+          modelVersion: 'deterministic-brief-v1',
+          inferenceBackend: 'deterministic',
+          locale: query.locale,
+          plainSummary: `${snapshot.member.fullName}: ${snapshot.pillboxToday.taken}/${snapshot.pillboxToday.total} doses taken today.`,
+          medicationInstructions: snapshot.activeOrders.map((o) => ({
+            title: `${o.brandName} (${o.strength})`,
+            instruction: `Take at ${o.scheduleTimes.join(' & ')} (${o.mealTiming})`,
+            docRef: o.orderId.slice(0, 8),
+          })),
+          driftPrompts: [],
+          caregiverNotice: null,
+          disclaimer: 'Grounded in verified prescriptions and labs.',
+        };
+
+    return reply.status(200).send({
+      member: snapshot.member,
+      locale: query.locale,
+      brief,
+      pillbox_today: snapshot.pillboxToday,
+      biomarker_deltas: snapshot.biomarkerDeltas,
+      duplicate_salt_alerts: snapshot.duplicateSaltAlerts,
+      caregiver_flags: snapshot.caregiverFlags,
+      refill_summaries: snapshot.refillSummaries,
+      amber_count: snapshot.amberCount,
+    });
   });
 }

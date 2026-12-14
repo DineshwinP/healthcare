@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 import '../../../data/services/api_client.dart';
 import '../../../data/services/ws_service.dart';
+import '../../../domain/models/core_models.dart';
 import '../../../domain/models/pilot_constants.dart';
 import '../../core/state/app_controller.dart';
 import '../../core/theme/aarogya_theme.dart';
@@ -27,12 +28,14 @@ class _ClinicianSectionState extends State<ClinicianSection> {
   int _attemptVersion = 1;
   int _priorRevision = 0;
   String _upgradeFleet = 'ICU';
+  String _specialty = 'all';
   bool _isLoop4BMode = true;
   bool _twinRevoked = false;
   bool _loading = false;
   String? _statusMsg;
   String? _errorText;
   String? _twinBrief;
+  DoctorBriefData? _doctorBrief;
   String? _signedErxId;
   ReconnectingWsSubscription? _consentWs;
 
@@ -58,13 +61,13 @@ class _ClinicianSectionState extends State<ClinicianSection> {
       onFrame: (_) {},
       onSnapshotRequired: (_) {},
       onRevokeClear: () {
-        if (mounted) {
-          setState(() {
-            _twinRevoked = true;
-            _twinBrief = null;
-            _statusMsg = 'REVOKE_CLEAR: Patient revoked Twin consent. Brief cleared immediately.';
-          });
-        }
+        if (!mounted) return;
+        setState(() {
+          _twinRevoked = true;
+          _twinBrief = null;
+          _doctorBrief = null;
+          _statusMsg = 'REVOKE_CLEAR: Patient revoked Twin consent. Brief cleared immediately.';
+        });
       },
     )..connect();
   }
@@ -137,28 +140,91 @@ class _ClinicianSectionState extends State<ClinicianSection> {
     }
   }
 
-  Future<void> _readTwinBrief() async {
+  Future<void> _readTwinBrief({String? specialtyOverride}) async {
+    final targetSpec = specialtyOverride ?? _specialty;
     setState(() {
+      _specialty = targetSpec;
       _loading = true;
       _errorText = null;
     });
     try {
       final res = await widget.controller.apiClient.requestJson(
         ApiTarget.core,
-        '/v2/family/members/${widget.controller.activeMemberId}/summary',
+        '/v2/twin/doctor-brief?member_id=${widget.controller.activeMemberId}&specialty=$targetSpec',
         token: widget.controller.session?.accessToken,
         memberScoped: true,
       );
+      final parsed = DoctorBriefData.fromJson(res);
+      if (!mounted) return;
       setState(() {
         _twinRevoked = false;
-        _twinBrief = 'Member: ${res["member"]?["full_name"] ?? "Verified"} · Grant: ${res["grant_id"] ?? "SELF"}';
+        _doctorBrief = parsed;
+        _twinBrief = 'Member: ${parsed.memberName} · Grant: ${parsed.grantId ?? "SELF"} · ${parsed.modelVersion}';
       });
     } on Object catch (e) {
+      if (!mounted) return;
       setState(() {
         _twinRevoked = true;
         _twinBrief = null;
+        _doctorBrief = null;
         _errorText = e.toString();
       });
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _inspectCitationProof(String docId) async {
+    final token = widget.controller.session?.accessToken;
+    if (token == null || token.isEmpty) return;
+    setState(() => _loading = true);
+    try {
+      final res = await widget.controller.apiClient.requestJson(
+        ApiTarget.core,
+        '/v2/twin/documents/$docId/download',
+        token: token,
+        memberScoped: true,
+      );
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('Source Citation Proof · ${res["title"] ?? "Record"}'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text('MIME: ${res["mime_type"]} · Date: ${res["document_date"] ?? "-"}',
+                    style: Theme.of(context).textTheme.bodySmall),
+                const SizedBox(height: 6),
+                SelectableText(
+                  'SHA-256 Digest: ${res["verified_sha256"] ?? res["content_sha256"] ?? "-"}',
+                  style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
+                ),
+                const Divider(height: 16),
+                if (res['text_preview'] != null)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: AarogyaTokens.bgSubtle,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: SelectableText(res['text_preview'].toString()),
+                  )
+                else
+                  const Text('Decrypted verified source via per-record AES-256-GCM DEK (INV-08 Grant Audited).'),
+              ],
+            ),
+          ),
+          actions: <Widget>[
+            FilledButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Close')),
+          ],
+        ),
+      );
+    } on ApiException catch (err) {
+      if (mounted) setState(() => _errorText = err.toString());
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -390,6 +456,133 @@ class _ClinicianSectionState extends State<ClinicianSection> {
                     child: Text(_twinBrief!, style: const TextStyle(fontWeight: FontWeight.w700)),
                   ),
                 ),
+              if (_doctorBrief != null && !_twinRevoked) ...<Widget>[
+                const SizedBox(height: 12),
+                Text(
+                  'MedGemma 2 Specialty Brief Filter:',
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 6),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: const <({String code, String label})>[
+                      (code: 'all', label: 'All (60s)'),
+                      (code: 'orthopedics', label: 'Orthopedics'),
+                      (code: 'cardiology', label: 'Cardiology'),
+                      (code: 'general', label: 'General Med'),
+                      (code: 'emergency', label: 'Emergency'),
+                    ]
+                        .map(
+                          (sp) => Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: ChoiceChip(
+                              label: Text(sp.label),
+                              selected: _specialty == sp.code,
+                              onSelected: (_) => _readTwinBrief(specialtyOverride: sp.code),
+                            ),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: colors.bgSubtle,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: colors.brand),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: Text(
+                              '${_doctorBrief!.memberName} · Blood: ${_doctorBrief!.bloodGroup ?? "?"}',
+                              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5),
+                            ),
+                          ),
+                          StatusPill(
+                            label: _doctorBrief!.inferenceBackend,
+                            icon: Icons.auto_awesome_rounded,
+                            background: colors.purpleSoft,
+                            foreground: colors.purple,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        _doctorBrief!.synthesisSummary,
+                        style: const TextStyle(height: 1.4, fontWeight: FontWeight.w600),
+                      ),
+                      if (_doctorBrief!.criticalWarnings.isNotEmpty) ...<Widget>[
+                        const SizedBox(height: 8),
+                        ..._doctorBrief!.criticalWarnings.map(
+                          (w) => Container(
+                            width: double.infinity,
+                            margin: const EdgeInsets.only(bottom: 4),
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: colors.dangerSoft,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: colors.danger),
+                            ),
+                            child: Text(
+                              w,
+                              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: colors.dangerDark),
+                            ),
+                          ),
+                        ),
+                      ],
+                      if (_doctorBrief!.biomarkerDeltas.isNotEmpty) ...<Widget>[
+                        const SizedBox(height: 8),
+                        const Text('12-Month Biomarker Deltas (Click to inspect source):',
+                            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
+                        const SizedBox(height: 4),
+                        ..._doctorBrief!.biomarkerDeltas.map(
+                          (b) => Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: Wrap(
+                              spacing: 6,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: <Widget>[
+                                Text('${b.label}: ${b.deltaLabel}', style: Theme.of(context).textTheme.bodySmall),
+                                if (b.docId != null)
+                                  ActionChip(
+                                    label: Text('[Doc #${b.docId!.substring(0, 6)}]'),
+                                    onPressed: () => _inspectCitationProof(b.docId!),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                      if (_doctorBrief!.sharedDocuments.isNotEmpty) ...<Widget>[
+                        const SizedBox(height: 8),
+                        const Text('Patient-Shared Records:',
+                            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
+                        const SizedBox(height: 4),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: _doctorBrief!.sharedDocuments
+                              .map(
+                                (d) => ActionChip(
+                                  avatar: const Icon(Icons.description_outlined, size: 16),
+                                  label: Text(d.title),
+                                  onPressed: () => _inspectCitationProof(d.id),
+                                ),
+                              )
+                              .toList(),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
               const Divider(height: 24),
               DropdownButtonFormField<String>(
                 isExpanded: true,

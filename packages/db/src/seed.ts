@@ -16,7 +16,13 @@ const PROBLEM_DEFS = [
 const NFI_SALTS = [
   { code: 'NFI-MET-500', name: 'Metformin Hydrochloride 500mg', cls: 'ANTIDIABETIC', price: 1800, sched: 'H' },
   { code: 'NFI-ATRV-10', name: 'Atorvastatin 10mg', cls: 'STATIN', price: 2200, sched: 'H' },
+  { code: 'NFI-ATRV-20', name: 'Atorvastatin 20mg', cls: 'STATIN', price: 3200, sched: 'H' },
   { code: 'NFI-AMLO-5', name: 'Amlodipine 5mg', cls: 'ANTIHYPERTENSIVE', price: 1200, sched: 'H' },
+  { code: 'NFI-TELM-H', name: 'Telmisartan 40mg + Hydrochlorothiazide 12.5mg', cls: 'ANTIHYPERTENSIVE_ARB_DIURETIC', price: 3800, sched: 'H' },
+  { code: 'NFI-APIX-5', name: 'Apixaban 5mg', cls: 'ANTICOAGULANT_DOAC', price: 14500, sched: 'H' },
+  { code: 'NFI-PANT-40', name: 'Pantoprazole 40mg', cls: 'PROTON_PUMP_INHIBITOR', price: 1600, sched: 'H' },
+  { code: 'NFI-GLIM-1', name: 'Glimepiride 1mg', cls: 'SULFONYLUREA', price: 1400, sched: 'H' },
+  { code: 'NFI-LEVO-50', name: 'Levothyroxine Sodium 50mcg', cls: 'THYROID_HORMONE', price: 1500, sched: 'H' },
   { code: 'NFI-AMOX-500', name: 'Amoxicillin 500mg', cls: 'ANTIBIOTIC', price: 4500, sched: 'H1' },
   { code: 'NFI-PARA-650', name: 'Paracetamol 650mg', cls: 'ANALGESIC', price: 1500, sched: 'OTC' },
   { code: 'NFI-INSU-GLAR', name: 'Insulin Glargine 100IU/mL', cls: 'INSULIN', price: 42000, sched: 'H' },
@@ -329,6 +335,420 @@ export async function runSeed(): Promise<void> {
         PILOT_IDS.FAC_LAB_2,
         PILOT_IDS.LAB_ASSET_MRI,
       ],
+    );
+
+    // 7. Rich Longitudinal Health Twin, Biomarker Drift, Pillbox & Duplicate-Salt Baseline for MEMBER_SELF
+    // Strictly preserves zero pre-granted caregiver consent so phase1.test.ts 403/nominee checks remain intact.
+    const docCardioId = '71000000-0000-4000-8000-000000000001';
+    const docOrthoId = '71000000-0000-4000-8000-000000000002';
+    const docLabsId = '71000000-0000-4000-8000-000000000003';
+    const docAmberRxId = '71000000-0000-4000-8000-000000000004';
+
+    await client.query(
+      `INSERT INTO clinical_documents
+        (id, tenant_id, member_id, content_sha256, mime_type, object_key_enc, dek_wrapped_kms, page_count, source_kind,
+         title, document_date, share_with_brief, model_version, inference_backend, receipt_events)
+       VALUES
+        ($1, $5, $6, md5('seed-doc-cardio') || md5('2026-10-14'), 'application/pdf', 'seed://cardio-rx-2026-10-14', 'seed-kms-dek-1', 2, 'NATIVE_ERX',
+         'Apollo Cardiology Follow-up & ECG Summary', '2026-10-14', true, 'medgemma-2-4b-v1', 'ollama', '[]'::jsonb),
+        ($2, $5, $6, md5('seed-doc-ortho') || md5('2026-11-02'), 'image/jpeg', 'seed://ortho-opd-2026-11-02', 'seed-kms-dek-2', 1, 'UPLOAD_PHOTO',
+         'Dr. Mehta Orthopedics Visit (Pan-40 Rx)', '2026-11-02', true, 'medgemma-2-4b-v1', 'ollama', '[]'::jsonb),
+        ($3, $5, $6, md5('seed-doc-labs') || md5('2026-12-01'), 'application/pdf', 'seed://metabolic-labs-2026-12-01', 'seed-kms-dek-3', 3, 'LAB_REPORT',
+         '12-Month Metabolic & Renal Lab Panel (HbA1c / Creatinine)', '2026-12-01', true, 'medgemma-2-4b-v1', 'ollama', '[]'::jsonb),
+        ($4, $5, $6, md5('seed-doc-amber') || md5('2026-12-10'), 'text/plain', 'seed://telma-h-amber-rx-2026-12-10', 'seed-kms-dek-4', 1, 'UPLOAD_PHOTO',
+         'Handwritten OPD Note — Tab. Telma-H 40/12.5mg (Verify)', '2026-12-10', true, 'medgemma-2-4b-v1', 'ollama', '[]'::jsonb)
+       ON CONFLICT DO NOTHING`,
+      [docCardioId, docOrthoId, docLabsId, docAmberRxId, PILOT_IDS.TENANT_ID, PILOT_IDS.MEMBER_SELF],
+    );
+
+    const seedFacts: Array<{
+      id: string;
+      docId: string;
+      factType: string;
+      verbatim: string;
+      code: string | null;
+      val: string | null;
+      unit: string | null;
+      conf: number;
+      nullReason: string | null;
+      status: string;
+      meta: Record<string, unknown>;
+      createdAt: string;
+    }> = [
+      {
+        id: '72000000-0000-4000-8000-000000000001',
+        docId: docCardioId,
+        factType: 'MEDICATION',
+        verbatim: 'Tab. Apixaban 5 mg BD (1-0-1 After Meals) · Anticoagulant',
+        code: 'NFI-APIX-5',
+        val: '1 TAB',
+        unit: 'TAB',
+        conf: 0.97,
+        nullReason: null,
+        status: 'VERIFIED',
+        meta: { brandName: 'Eliquis / Apixaban', strength: '5mg', mealTiming: 'AFTER_MEAL', scheduleTimes: ['08:00', '20:00'], durationDays: 30, prescriberName: 'Dr. R. Rao (Cardiology)' },
+        createdAt: '2026-10-14T09:00:00Z',
+      },
+      {
+        id: '72000000-0000-4000-8000-000000000002',
+        docId: docCardioId,
+        factType: 'MEDICATION',
+        verbatim: 'Tab. Metformin SR 500 mg BD (1-0-1 After Meals)',
+        code: 'NFI-MET-500',
+        val: '1 TAB',
+        unit: 'TAB',
+        conf: 0.96,
+        nullReason: null,
+        status: 'VERIFIED',
+        meta: { brandName: 'Glycomet SR', strength: '500mg', mealTiming: 'AFTER_MEAL', scheduleTimes: ['08:00', '20:00'], durationDays: 30, prescriberName: 'Dr. R. Rao (Cardiology)' },
+        createdAt: '2026-10-14T09:01:00Z',
+      },
+      {
+        id: '72000000-0000-4000-8000-000000000003',
+        docId: docCardioId,
+        factType: 'MEDICATION',
+        verbatim: 'Tab. Pantocid DSR 40 mg OD (Before Breakfast) — Dr. Rao Cardiology',
+        code: 'NFI-PANT-40',
+        val: '1 CAP',
+        unit: 'CAP',
+        conf: 0.93,
+        nullReason: null,
+        status: 'VERIFIED',
+        meta: { brandName: 'Pantocid DSR', strength: '40mg', mealTiming: 'BEFORE_MEAL', scheduleTimes: ['07:30'], durationDays: 30, prescriberName: 'Dr. R. Rao (Cardiology)' },
+        createdAt: '2026-10-14T09:02:00Z',
+      },
+      {
+        id: '72000000-0000-4000-8000-000000000004',
+        docId: docOrthoId,
+        factType: 'MEDICATION',
+        verbatim: 'Tab. Pan-40 40 mg OD (Empty Stomach) — Dr. Mehta Orthopedics',
+        code: 'NFI-PANT-40',
+        val: '1 TAB',
+        unit: 'TAB',
+        conf: 0.94,
+        nullReason: null,
+        status: 'VERIFIED',
+        meta: { brandName: 'Pan-40', strength: '40mg', mealTiming: 'BEFORE_MEAL', scheduleTimes: ['07:30'], durationDays: 15, prescriberName: 'Dr. A. Mehta (Orthopedics)' },
+        createdAt: '2026-11-02T11:30:00Z',
+      },
+      {
+        id: '72000000-0000-4000-8000-000000000005',
+        docId: docCardioId,
+        factType: 'ALLERGY',
+        verbatim: 'Severe Penicillin Anaphylaxis (Avoid Beta-Lactams)',
+        code: 'ANAPH-PENICILLIN',
+        val: 'CRITICAL',
+        unit: null,
+        conf: 0.99,
+        nullReason: null,
+        status: 'VERIFIED',
+        meta: { severity: 'ANAPHYLAXIS' },
+        createdAt: '2026-10-14T09:03:00Z',
+      },
+      {
+        id: '72000000-0000-4000-8000-000000000006',
+        docId: docCardioId,
+        factType: 'PROCEDURE',
+        verbatim: 'Dual-Chamber Cardiac Pacemaker Implanted (Apollo Cardiology 2023)',
+        code: 'PACEMAKER-DC',
+        val: 'ACTIVE_IMPLANT',
+        unit: null,
+        conf: 0.98,
+        nullReason: null,
+        status: 'VERIFIED',
+        meta: { implantYear: '2023' },
+        createdAt: '2026-10-14T09:04:00Z',
+      },
+      {
+        id: '72000000-0000-4000-8000-000000000007',
+        docId: docLabsId,
+        factType: 'LAB_OBSERVATION',
+        verbatim: 'HbA1c (Dec 2025): 5.9 % [Target < 6.5%]',
+        code: '4548-4',
+        val: '5.9',
+        unit: '%',
+        conf: 0.98,
+        nullReason: null,
+        status: 'VERIFIED',
+        meta: { recordedDate: '2025-12-15' },
+        createdAt: '2025-12-15T10:00:00Z',
+      },
+      {
+        id: '72000000-0000-4000-8000-000000000008',
+        docId: docLabsId,
+        factType: 'LAB_OBSERVATION',
+        verbatim: 'HbA1c (Apr 2026): 6.1 %',
+        code: '4548-4',
+        val: '6.1',
+        unit: '%',
+        conf: 0.98,
+        nullReason: null,
+        status: 'VERIFIED',
+        meta: { recordedDate: '2026-04-10' },
+        createdAt: '2026-04-10T10:00:00Z',
+      },
+      {
+        id: '72000000-0000-4000-8000-000000000009',
+        docId: docLabsId,
+        factType: 'LAB_OBSERVATION',
+        verbatim: 'HbA1c (Aug 2026): 6.3 %',
+        code: '4548-4',
+        val: '6.3',
+        unit: '%',
+        conf: 0.98,
+        nullReason: null,
+        status: 'VERIFIED',
+        meta: { recordedDate: '2026-08-12' },
+        createdAt: '2026-08-12T10:00:00Z',
+      },
+      {
+        id: '72000000-0000-4000-8000-000000000010',
+        docId: docLabsId,
+        factType: 'LAB_OBSERVATION',
+        verbatim: 'HbA1c (Dec 2026): 6.6 % (Crossed 6.5% Threshold)',
+        code: '4548-4',
+        val: '6.6',
+        unit: '%',
+        conf: 0.99,
+        nullReason: null,
+        status: 'VERIFIED',
+        meta: { recordedDate: '2026-12-01' },
+        createdAt: '2026-12-01T10:00:00Z',
+      },
+      {
+        id: '72000000-0000-4000-8000-000000000011',
+        docId: docLabsId,
+        factType: 'LAB_OBSERVATION',
+        verbatim: 'Serum Creatinine (Dec 2025): 0.92 mg/dL',
+        code: '2160-0',
+        val: '0.92',
+        unit: 'mg/dL',
+        conf: 0.97,
+        nullReason: null,
+        status: 'VERIFIED',
+        meta: { recordedDate: '2025-12-15' },
+        createdAt: '2025-12-15T10:05:00Z',
+      },
+      {
+        id: '72000000-0000-4000-8000-000000000012',
+        docId: docLabsId,
+        factType: 'LAB_OBSERVATION',
+        verbatim: 'Serum Creatinine (Apr 2026): 0.96 mg/dL',
+        code: '2160-0',
+        val: '0.96',
+        unit: 'mg/dL',
+        conf: 0.97,
+        nullReason: null,
+        status: 'VERIFIED',
+        meta: { recordedDate: '2026-04-10' },
+        createdAt: '2026-04-10T10:05:00Z',
+      },
+      {
+        id: '72000000-0000-4000-8000-000000000013',
+        docId: docLabsId,
+        factType: 'LAB_OBSERVATION',
+        verbatim: 'Serum Creatinine (Aug 2026): 1.01 mg/dL',
+        code: '2160-0',
+        val: '1.01',
+        unit: 'mg/dL',
+        conf: 0.97,
+        nullReason: null,
+        status: 'VERIFIED',
+        meta: { recordedDate: '2026-08-12' },
+        createdAt: '2026-08-12T10:05:00Z',
+      },
+      {
+        id: '72000000-0000-4000-8000-000000000014',
+        docId: docLabsId,
+        factType: 'LAB_OBSERVATION',
+        verbatim: 'Serum Creatinine (Dec 2026): 1.08 mg/dL (Upward Drift)',
+        code: '2160-0',
+        val: '1.08',
+        unit: 'mg/dL',
+        conf: 0.98,
+        nullReason: null,
+        status: 'VERIFIED',
+        meta: { recordedDate: '2026-12-01' },
+        createdAt: '2026-12-01T10:05:00Z',
+      },
+      {
+        id: '72000000-0000-4000-8000-000000000015',
+        docId: docAmberRxId,
+        factType: 'MEDICATION',
+        verbatim: 'Tab. Telma-H 40/12.5 mg — 1-0-0 (BF) x 30 days',
+        code: 'NFI-TELM-H',
+        val: '1 TAB',
+        unit: 'TAB',
+        conf: 0.81,
+        nullReason: 'LOW_CONFIDENCE',
+        status: 'AMBER_REVIEW',
+        meta: {
+          brandName: 'Telma-H (Telmisartan 40mg + HCTZ 12.5mg)',
+          strength: '40/12.5mg',
+          form: 'TABLET',
+          doseValue: '1',
+          doseUnit: 'TAB',
+          route: 'ORAL',
+          frequency: '1-0-0',
+          mealTiming: 'BEFORE_MEAL',
+          scheduleTimes: ['07:30'],
+          durationDays: 30,
+          totalUnits: 30,
+          prescriberName: 'Dr. R. Rao',
+        },
+        createdAt: '2026-12-10T14:00:00Z',
+      },
+    ];
+
+    for (const f of seedFacts) {
+      await client.query(
+        `INSERT INTO clinical_facts
+          (id, tenant_id, member_id, fact_type, evidence_kind, document_id, page_num, bbox_normalized,
+           verbatim_text, normalized_code, normalized_value, ucum_unit, confidence, null_reason, review_status, metadata_jsonb, created_at)
+         VALUES
+          ($1, $2, $3, $4, 'DOCUMENT_BOX', $5, 1, '{"x":0.08,"y":0.34,"w":0.82,"h":0.16,"rotation":0}'::jsonb,
+           $6, $7, $8, $9, $10, $11, $12, $13::jsonb, $14::timestamptz)
+         ON CONFLICT (id) DO NOTHING`,
+        [
+          f.id,
+          PILOT_IDS.TENANT_ID,
+          PILOT_IDS.MEMBER_SELF,
+          f.factType,
+          f.docId,
+          f.verbatim,
+          f.code,
+          f.val,
+          f.unit,
+          f.conf,
+          f.nullReason,
+          f.status,
+          JSON.stringify(f.meta),
+          f.createdAt,
+        ],
+      );
+    }
+
+    const seedOrders = [
+      {
+        orderId: '73000000-0000-4000-8000-000000000001',
+        sigId: '73100000-0000-4000-8000-000000000001',
+        salt: 'NFI-APIX-5',
+        brand: 'Apixaban',
+        strength: '5mg',
+        freq: 'BD',
+        meal: 'AFTER_MEAL',
+        times: ['08:00', '20:00'],
+        openingUnits: 12,
+      },
+      {
+        orderId: '73000000-0000-4000-8000-000000000002',
+        sigId: '73100000-0000-4000-8000-000000000002',
+        salt: 'NFI-MET-500',
+        brand: 'Metformin SR',
+        strength: '500mg',
+        freq: 'BD',
+        meal: 'AFTER_MEAL',
+        times: ['08:00', '20:00'],
+        openingUnits: 42,
+      },
+      {
+        orderId: '73000000-0000-4000-8000-000000000003',
+        sigId: '73100000-0000-4000-8000-000000000003',
+        salt: 'NFI-ATRV-20',
+        brand: 'Atorvastatin',
+        strength: '20mg',
+        freq: 'HS',
+        meal: 'AFTER_MEAL',
+        times: ['21:30'],
+        openingUnits: 18,
+      },
+    ];
+
+    for (const [idx, ord] of seedOrders.entries()) {
+      await client.query(
+        `INSERT INTO pqc_signatures
+          (id, tenant_id, payload_kind, resource_id, algorithm_id, key_version, digest_sha256, signature_b64)
+         VALUES ($1, $2, 'MEDICATION_ORDER', $3, 'ML-DSA-65', 'mldsa65-v1', md5($4) || md5($4), 'c2VlZC1tbGRzYS1zaWc=')
+         ON CONFLICT (id) DO NOTHING`,
+        [ord.sigId, PILOT_IDS.TENANT_ID, ord.orderId, `seed-ord-sig-${idx}`],
+      );
+
+      await client.query(
+        `INSERT INTO medication_orders
+          (id, tenant_id, member_id, nfi_salt_code, brand_name, strength, form, dose_value, dose_unit, route,
+           frequency_code, meal_timing, schedule_times, schedule_timezone, active_start, is_prn, status, sig_algorithm, signature_ref)
+         VALUES ($1, $2, $3, $4, $5, $6, 'TABLET', 1, 'TAB', 'ORAL', $7, $8, $9, 'Asia/Kolkata', CURRENT_DATE - 10, false, 'ACTIVE', 'ML-DSA-65', $10)
+         ON CONFLICT (id) DO NOTHING`,
+        [
+          ord.orderId,
+          PILOT_IDS.TENANT_ID,
+          PILOT_IDS.MEMBER_SELF,
+          ord.salt,
+          ord.brand,
+          ord.strength,
+          ord.freq,
+          ord.meal,
+          ord.times,
+          ord.sigId,
+        ],
+      );
+
+      await client.query(
+        `INSERT INTO refill_stock_ledger
+          (id, tenant_id, member_id, medication_order_id, entry_type, delta_units, source_ref_id)
+         VALUES ($1, $2, $3, $4, 'OPENING_COUNT', $5, $4)
+         ON CONFLICT (entry_type, source_ref_id) DO NOTHING`,
+        [`73200000-0000-4000-8000-00000000000${idx + 1}`, PILOT_IDS.TENANT_ID, PILOT_IDS.MEMBER_SELF, ord.orderId, ord.openingUnits],
+      );
+
+      // Materialize today's Pillbox occurrences in Asia/Kolkata (08:00 TAKEN, evening DUE)
+      for (const [tIdx, hhmm] of ord.times.entries()) {
+        const occId = `74000000-0000-4000-8000-0000000000${idx + 1}${tIdx + 1}`;
+        const isMorning = hhmm === '08:00';
+        const status = isMorning ? 'TAKEN' : 'DUE';
+        await client.query(
+          `INSERT INTO dose_occurrences
+            (id, tenant_id, medication_order_id, member_id, scheduled_at, effective_grace_at, status, taken_at)
+           VALUES (
+             $1, $2, $3, $4,
+             ((now() AT TIME ZONE 'Asia/Kolkata')::date::text || ' ' || $5 || ':00')::timestamp AT TIME ZONE 'Asia/Kolkata',
+             (((now() AT TIME ZONE 'Asia/Kolkata')::date::text || ' ' || $5 || ':00')::timestamp AT TIME ZONE 'Asia/Kolkata') + INTERVAL '60 minutes',
+             $6,
+             CASE WHEN $6 = 'TAKEN' THEN now() - INTERVAL '2 hours' ELSE NULL END
+           )
+           ON CONFLICT (medication_order_id, scheduled_at) DO NOTHING`,
+          [occId, PILOT_IDS.TENANT_ID, ord.orderId, PILOT_IDS.MEMBER_SELF, hhmm, status],
+        );
+
+        if (isMorning) {
+          await client.query(
+            `INSERT INTO refill_stock_ledger
+              (id, tenant_id, member_id, medication_order_id, entry_type, delta_units, source_ref_id)
+             VALUES ($1, $2, $3, $4, 'DOSE_CONFIRMED', -1, $5)
+             ON CONFLICT (entry_type, source_ref_id) DO NOTHING`,
+            [`74100000-0000-4000-8000-0000000000${idx + 1}${tIdx + 1}`, PILOT_IDS.TENANT_ID, PILOT_IDS.MEMBER_SELF, ord.orderId, occId],
+          );
+        }
+      }
+    }
+
+    await client.query(
+      `INSERT INTO emergency_qr_cards
+        (id, tenant_id, member_id, rotating_token_hash, blood_group, severe_allergies, high_alert_meds, implants, ice_contacts, last_verified_at)
+       VALUES (
+         '75000000-0000-4000-8000-000000000001',
+         $1,
+         $2,
+         'f6f4c76268c65e0b87eb994b823c84a83b1e9ef2b8b77e5b683b27e96d2729a1',
+         'B+',
+         ARRAY['Penicillin (Anaphylaxis — Avoid Beta-Lactams)'],
+         ARRAY['Apixaban 5mg BD (Anticoagulant · Bleeding Risk)', 'Metformin 500mg BD (T2DM)'],
+         ARRAY['Dual-Chamber Cardiac Pacemaker (Apollo 2023)', 'Type 2 Diabetes + Atrial Fibrillation'],
+         '[{"name":"Priya Sharma (Caregiver)","phone_masked":"+91-9848-XX0002","relation":"Daughter","hospital":"Apollo Hospitals, Jubilee Hills"}]'::jsonb,
+         now()
+       )
+       ON CONFLICT (member_id) DO NOTHING`,
+      [PILOT_IDS.TENANT_ID, PILOT_IDS.MEMBER_SELF],
     );
 
     await client.query('COMMIT');

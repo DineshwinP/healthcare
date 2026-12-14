@@ -298,6 +298,26 @@ class AppController extends ChangeNotifier {
     return createdSession;
   }
 
+  static const List<({String id, String shortLabel, String fullLabel})> fhirProfiles = <({
+    String id,
+    String shortLabel,
+    String fullLabel,
+  })>[
+    (id: 'ABDM', shortLabel: 'ABDM/NHCX', fullLabel: 'India · ABDM v6.5.0 / NHCX FHIR R4'),
+    (id: 'US_CORE', shortLabel: 'US Core', fullLabel: 'US Core v6.1 / SMART on FHIR R4'),
+    (id: 'EU_EHDS', shortLabel: 'EU EHDS', fullLabel: 'EU EHDS / International Patient Summary'),
+  ];
+
+  int _fhirProfileIndex = 0;
+
+  ({String id, String shortLabel, String fullLabel}) get fhirProfile => fhirProfiles[_fhirProfileIndex];
+
+  void cycleFhirProfile() {
+    _fhirProfileIndex = (_fhirProfileIndex + 1) % fhirProfiles.length;
+    announce('Switched clinical data standard to ${fhirProfile.fullLabel}');
+    notifyListeners();
+  }
+
   Future<void> _persistPrefs() async {
     await offlineStore.savePreferences(
       localeCode: _localeCode,

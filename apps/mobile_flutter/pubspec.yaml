@@ -25,6 +25,7 @@ dependencies:
   latlong2: any
   geolocator: any
   geocoding: any
+  file_picker: ^13.6.3
 
 dev_dependencies:
   flutter_test:

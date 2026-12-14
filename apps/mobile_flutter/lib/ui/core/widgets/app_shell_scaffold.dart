@@ -39,6 +39,68 @@ class _AppShellScaffoldState extends State<AppShellScaffold> {
     );
   }
 
+  void _openSecurityArchitectureDialog(BuildContext context) {
+    final colors = AarogyaSemanticColors.of(context);
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Row(
+          children: <Widget>[
+            Icon(Icons.security_rounded, color: colors.brandDark),
+            const SizedBox(width: 8),
+            const Expanded(child: Text('Post-Quantum Security & Compliance')),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                'AarogyaTwin enforces INV-07 through INV-11 end-to-end across mobile & core services:',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 10),
+              _SecurityRow(
+                title: 'PQC Hybrid Envelope (INV-11)',
+                detail: 'X25519 + ML-KEM-768 key exchange; per-record AES-256-GCM DEKs wrapped by regional KMS.',
+                colors: colors,
+              ),
+              _SecurityRow(
+                title: 'Dual Post-Quantum Signatures',
+                detail: 'ML-DSA-65 (FIPS 204) for e-Rx & Loop 4B annotations; SLH-DSA-SHA2-128f (FIPS 205) for consent & DPDP §14 nominees.',
+                colors: colors,
+              ),
+              _SecurityRow(
+                title: 'Live Consent & Privacy (INV-08 / INV-09)',
+                detail: 'Every clinical brief/document checks active consent_grants; 0 raw PAN/CVV/PII in telemetry or Kafka.',
+                colors: colors,
+              ),
+              _SecurityRow(
+                title: 'Active Standards Profile',
+                detail: '${widget.controller.fhirProfile.fullLabel} · 180-Day India WORM ICT Logs',
+                colors: colors,
+              ),
+            ],
+          ),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () {
+              widget.controller.cycleFhirProfile();
+              Navigator.of(ctx).pop();
+            },
+            child: const Text('Switch FHIR Standard'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _openLocationPickerSheet(BuildContext context) {
     final colors = AarogyaSemanticColors.of(context);
     showModalBottomSheet<void>(
@@ -506,6 +568,12 @@ class _AppShellScaffoldState extends State<AppShellScaffold> {
                               icon: const Icon(Icons.keyboard_double_arrow_down),
                             ),
                             IconButton(
+                              key: const Key('shell_security_btn'),
+                              tooltip: 'Security & Standard (${controller.fhirProfile.shortLabel})',
+                              onPressed: () => _openSecurityArchitectureDialog(context),
+                              icon: Icon(Icons.shield_outlined, color: colors.brandDark),
+                            ),
+                            IconButton(
                               key: const Key('shell_login_icon_btn'),
                               tooltip: session == null
                                   ? 'Switch Role / Sign In'
@@ -712,6 +780,39 @@ class _PreferencesBottomSheetState extends State<_PreferencesBottomSheet> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _SecurityRow extends StatelessWidget {
+  const _SecurityRow({
+    required this.title,
+    required this.detail,
+    required this.colors,
+  });
+
+  final String title;
+  final String detail;
+  final AarogyaSemanticColors colors;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: colors.bgSubtle,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: colors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(title, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: colors.brandDark)),
+          const SizedBox(height: 2),
+          Text(detail, style: Theme.of(context).textTheme.bodySmall),
+        ],
       ),
     );
   }

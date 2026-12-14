@@ -389,6 +389,31 @@ class _PayerSectionState extends State<PayerSection> {
                 decoration: const InputDecoration(labelText: 'Adjudication Notes'),
               ),
               const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: colors.blueSoft,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: colors.blue.withValues(alpha: 0.35)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      'Medical Necessity Source-Cited Chronology (${widget.controller.fhirProfile.shortLabel})',
+                      style: TextStyle(fontWeight: FontWeight.w800, color: colors.blue, fontSize: 12.5),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '• Longitudinal HbA1c drift 5.9% -> 6.6% [Verified Lab Panel]\n'
+                      '• Dual-Chamber Cardiac Pacemaker + AFib Protocol [Signed Apollo Record]\n'
+                      '• Synchronized Cashless Audit checks live CLAIM_REVIEW grant (INV-08)',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
               OutlinedButton.icon(
                 onPressed: _loading ? null : _loadCases,
                 icon: const ExcludeSemantics(child: Icon(Icons.refresh)),

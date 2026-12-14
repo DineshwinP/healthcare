@@ -380,6 +380,51 @@ class _PillboxSectionState extends State<PillboxSection> {
           ),
         ),
         const SizedBox(height: 12),
+        if (_occurrences.isNotEmpty) ...<Widget>[
+          Builder(
+            builder: (context) {
+              final takenCount = _occurrences.where((o) => o.status == 'TAKEN').length;
+              final totalCount = _occurrences.length;
+              final progress = totalCount == 0 ? 0.0 : takenCount / totalCount;
+              return SectionCard(
+                tintColor: colors.successSoft,
+                borderColor: colors.successDark,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: SectionHeading(
+                            'Daily Adherence Progress',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                        ),
+                        StatusPill(
+                          label: '$takenCount / $totalCount Taken',
+                          icon: Icons.check_circle_rounded,
+                          background: Colors.white,
+                          foreground: colors.successDark,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: LinearProgressIndicator(
+                        value: progress,
+                        minHeight: 8,
+                        backgroundColor: Colors.white,
+                        color: colors.successDark,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 12),
+        ],
         if (forecast != null)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
